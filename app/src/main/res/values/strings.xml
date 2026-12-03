@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LocalNote</string>
+    <string name="new_notebook">New notebook</string>
+    <string name="no_notebooks">No notebooks yet</string>
+    <string name="rename_notebook">Rename</string>
+    <string name="delete_notebook">Delete</string>
+    <string name="delete_confirmation_title">Delete notebook?</string>
+    <string name="delete_confirmation_body">“%1$s” and its pages will be permanently deleted.</string>
+    <string name="notebook_title">Notebook title</string>
+    <string name="create">Create</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="library_load_error">Couldn’t load notebooks.</string>
+    <string name="library_write_error">Couldn’t save the change.</string>
 </resources>

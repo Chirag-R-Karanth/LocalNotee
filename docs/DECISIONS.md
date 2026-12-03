@@ -59,3 +59,10 @@ Every row is final. The agent must not reopen any of them. A human changes a row
 - Use Room with KSP for generated database code. KSP is a build-time plugin and does not ship in the app.
 - Keep Android SDK and Gradle caches outside the checkout.
 - Target Android API 37, the latest stable major SDK. Update AGP and Gradle for API 37 support and retain the existing Kotlin Android plugin configuration.
+
+## Pivot data and library
+
+- Create each notebook with a blank A4 page in the same Room transaction. A single library screen orders notebooks by most recent update, with explicit Rename and Delete actions.
+- Save notebook actions immediately on confirmation. Stroke editing uses a 400 ms autosave window with a lifecycle flush on pause and stop.
+- Give each stroke blob an immutable UUID. Sync its contents and directory before Room commits the reference. Room uses a rollback journal and fully synchronous commits. After a successful transaction, reclaim obsolete files. The next file mutation also collects unreferenced files left by earlier interruptions.
+- Encode interleaved x, y, pressure, and elapsed milliseconds as exact IEEE-754 float bit patterns. Use per-component deltas, ZigZag varints, a versioned header, and a checksum.

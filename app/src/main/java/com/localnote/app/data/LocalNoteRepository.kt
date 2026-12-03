@@ -1,0 +1,124 @@
+package com.localnote.app.data
+
+import androidx.room.withTransaction
+import com.localnote.app.domain.Notebook
+import com.localnote.app.domain.PageTemplate
+import com.localnote.app.domain.SampledStroke
+import com.localnote.app.domain.Stroke
+import com.localnote.app.domain.StrokeEdit
+import com.localnote.app.domain.StrokeStyle
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
+    private val db = database
+    private val files = StrokeFiles(File(storage, "ink"))
+    private val fileLock = Mutex()
+    private var collected = false
+
+    val notebooks: Flow<List<Notebook>> = db.notebooks().observeAll().map { rows ->
+        rows.map(NotebookEntity::toDomain)
+    }
+
+    fun pages(notebookId: String) = db.pages().observeForNotebook(notebookId)
+
+    suspend fun createNotebook(title: String): String {
+        val cleanTitle = validatedTitle(title)
+        val id = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            db.notebooks().insert(NotebookEntity(id, cleanTitle, now, now, null, DEFAULT_COVER))
+            db.pages().insert(
+                PageEntity(UUID.randomUUID().toString(), id, 0, A4_WIDTH, A4_HEIGHT, PageTemplate.Blank, null),
+            )
+        }
+        return id
+    }
+
+    suspend fun renameNotebook(id: String, title: String) {
+        db.notebooks().rename(id, validatedTitle(title), System.currentTimeMillis())
+    }
+
+    suspend fun deleteNotebook(id: String) = editFiles {
+        val obsolete = db.withTransaction {
+            val references = db.strokes().referencesForNotebook(id)
+            db.notebooks().delete(id)
+            references
+        }
+        files.remove(obsolete)
+    }
+
+    fun strokes(pageId: String): Flow<List<SampledStroke>> =
+        db.strokes().observeForPage(pageId).map { rows ->
+            withContext(Dispatchers.IO) {
+                fileLock.withLock {
+                    // A newer transaction can replace rows while an observer waits for the file lock.
+                    val stillCurrent = db.strokes().referencesForPage(pageId).toHashSet()
+                    rows.mapNotNull { row ->
+                        if (row.pointsBlobRef !in stillCurrent) return@mapNotNull null
+                        SampledStroke(
+                            Stroke(
+                                row.id, row.pageId, row.tool, StrokeStyle(row.color, row.width, row.opacity),
+                                row.bounds, row.createdAt, row.audioClipId, row.audioOffsetMs,
+                            ),
+                            files.read(row.pointsBlobRef),
+                        )
+                    }
+                }
+            }
+        }
+
+    suspend fun saveStrokes(edits: List<StrokeEdit>) = editFiles {
+        val additions = edits.filterIsInstance<StrokeEdit.Save>().map { edit ->
+            val stroke = edit.value.stroke
+            StrokeEntity(
+                stroke.id, stroke.pageId, stroke.tool, stroke.style.color, stroke.style.width,
+                stroke.style.opacity, files.write(edit.value.samples), stroke.bounds, stroke.createdAt,
+                stroke.audioClipId, stroke.audioOffsetMs,
+            )
+        }
+        val obsolete = db.withTransaction {
+            val now = System.currentTimeMillis()
+            val references = edits.groupBy(StrokeEdit::pageId).flatMap { (pageId, changes) ->
+                changes.map(StrokeEdit::id).chunked(SQL_BATCH_SIZE).flatMap { ids ->
+                    val previous = db.strokes().referencesForStrokes(pageId, ids)
+                    db.strokes().deleteAll(pageId, ids)
+                    previous
+                }.also { db.notebooks().touchByPage(pageId, now) }
+            }
+            db.strokes().insertAll(additions)
+            references
+        }
+        files.remove(obsolete)
+    }
+
+    private suspend fun <T> editFiles(action: suspend () -> T): T = withContext(Dispatchers.IO) {
+        fileLock.withLock {
+            withContext(NonCancellable) {
+                if (!collected) {
+                    files.collectOrphans(db.strokes().allReferences().toSet())
+                    collected = true
+                }
+                action()
+            }
+        }
+    }
+
+    private fun validatedTitle(title: String): String =
+        title.trim().also { require(it.isNotEmpty() && it.length <= MAX_TITLE_LENGTH) }
+
+    companion object {
+        const val MAX_TITLE_LENGTH = 120
+        private const val DEFAULT_COVER = 0xff6853a2.toInt()
+        private const val A4_WIDTH = 595.28f
+        private const val A4_HEIGHT = 841.89f
+        private const val SQL_BATCH_SIZE = 500
+    }
+}

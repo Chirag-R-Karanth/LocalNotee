@@ -77,6 +77,13 @@ Then edit the task file to remove the cause and retry.
 
 ## Pivot Phase 0 manual checklist
 
-- [ ] Install the APK from `./gradlew assembleDebug`.
-- [ ] Start LocalNote from the launcher and confirm the starter screen appears.
-- [ ] Background and reopen the app. Confirm the starter screen remains visible and the process stays running.
+- [x] Install the APK from `./gradlew assembleDebug`.
+- [x] Start LocalNote from the launcher and confirm the starter screen appears.
+- [x] Background and reopen the app. Confirm the starter screen remains visible and the process stays running.
+
+## Pivot Phase 1 manual checklist
+
+- [ ] Launch the library with empty local storage.
+- [ ] Create a notebook and confirm its name appears in the library.
+- [ ] Rename the notebook. Force-stop and reopen the app to verify the new title persists.
+- [ ] Cancel deletion and confirm the notebook stays. Confirm deletion and verify the library becomes empty.
