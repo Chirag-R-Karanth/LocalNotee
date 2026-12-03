@@ -83,7 +83,7 @@ Then edit the task file to remove the cause and retry.
 
 ## Pivot Phase 1 manual checklist
 
-- [ ] Launch the library with empty local storage.
-- [ ] Create a notebook and confirm its name appears in the library.
-- [ ] Rename the notebook. Force-stop and reopen the app to verify the new title persists.
-- [ ] Cancel deletion and confirm the notebook stays. Confirm deletion and verify the library becomes empty.
+- [x] Launch the library with empty local storage.
+- [x] Create a notebook and confirm its name appears in the library.
+- [x] Rename the notebook. Force-stop and reopen the app to verify the new title persists.
+- [x] Cancel deletion and confirm the notebook stays. Confirm deletion and verify the library becomes empty.

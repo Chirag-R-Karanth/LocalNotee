@@ -18,9 +18,11 @@ Known issue: AGP reports deprecation warnings for the retained Kotlin Android pl
 - [x] Implement versioned stroke blobs, transactional publication, and debounced autosave
 - [x] Implement notebook creation, rename, and confirmed deletion
 - [x] Verify debug build, JVM tests, and lint
-- [ ] Verify the notebook library and persistence on Android
+- [x] Verify the notebook library and persistence on Android
 
-Verification: `./gradlew assembleDebug test lintDebug` passed with five stroke codec tests. The first Room schema is checked in.
+Verification: `./gradlew assembleDebug test lintDebug` passed with five stroke codec tests. The first Room schema is checked in. An Android API 30 UI smoke test passed for the empty library, create, rename, restart, cancel deletion, and confirmed deletion. A database integrity check confirmed persistence and page cascade deletion.
+
+Known issue: The software emulator showed system-level timeouts, so the final UI check used Android instrumentation.
 
 ## Remaining phases
 
