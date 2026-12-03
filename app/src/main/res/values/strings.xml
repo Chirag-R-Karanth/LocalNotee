@@ -13,4 +13,12 @@
     <string name="cancel">Cancel</string>
     <string name="library_load_error">Couldn’t load notebooks.</string>
     <string name="library_write_error">Couldn’t save the change.</string>
+    <string name="drawing_canvas">Notebook page</string>
+    <string name="back_to_library">Library</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="finger_draw">Finger draw</string>
+    <string name="ink_save_error">Couldn’t save ink.</string>
+    <string name="page_load_error">Couldn’t open the page.</string>
+    <string name="retry">Retry</string>
 </resources>

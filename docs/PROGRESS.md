@@ -24,9 +24,20 @@ Verification: `./gradlew assembleDebug test lintDebug` passed with five stroke c
 
 Known issue: The software emulator showed system-level timeouts, so the final UI check used Android instrumentation.
 
+## Phase 2 · Ink vertical slice
+
+- [x] Blank-page editor with stable AndroidX Ink ballpoint rendering
+- [x] Stylus priority, finger-draw toggle, pinch zoom, two-finger pan, and stroke undo/redo
+- [x] Connect ink to binary autosave and restore
+- [x] Verify debug build, JVM tests, lint, and emulator smoke test
+- [ ] Verify physical stylus palm rejection, pen latency, and frame pacing
+
+Verification: `./gradlew assembleDebug test lintDebug` passed with eight JVM tests. The packaged APK has no Internet permission. The Android API 30 smoke test exercised stylus input, undo, redo, two-finger zoom and pan, process restart, and the finger-draw toggle. The reopened editor displayed the stored stroke, and its binary checksum matched.
+
+Gate: Physical stylus palm rejection, pen latency, and frame pacing are pending. Phase 3 requires the user's on-device confirmation.
+
 ## Remaining phases
 
-- [ ] Phase 2 · Ink vertical slice and real-device pen check
 - [ ] Phase 3 · Drawing tools
 - [ ] Phase 4 · Pages and PDF
 - [ ] Phase 5 · Page objects

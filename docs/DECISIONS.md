@@ -66,3 +66,10 @@ Every row is final. The agent must not reopen any of them. A human changes a row
 - Save notebook actions immediately on confirmation. Stroke editing uses a 400 ms autosave window with a lifecycle flush on pause and stop.
 - Give each stroke blob an immutable UUID. Sync its contents and directory before Room commits the reference. Room uses a rollback journal and fully synchronous commits. After a successful transaction, reclaim obsolete files. The next file mutation also collects unreferenced files left by earlier interruptions.
 - Encode interleaved x, y, pressure, and elapsed milliseconds as exact IEEE-754 float bit patterns. Use per-component deltas, ZigZag varints, a versioned header, and a checksum.
+
+## Pivot ink slice
+
+- Use stable AndroidX Ink 1.0.0 for native stroke authoring and rendering. AndroidX Ink selects its supported rendering backend for the device. The ballpoint uses a constant-width stock marker brush.
+- Open the first page of a notebook. Fit the page initially, then apply two-finger zoom between 0.5× and 8× relative to the fit and pan within the page bounds.
+- Finger drawing starts enabled. A stylus gets priority during hover or contact. The finger-draw control affects the current app session.
+- Keep undo and redo per open editor session. Replay stroke commands through the same autosave pipeline used for new ink.

@@ -7,20 +7,32 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.localnote.app.ui.editor.EditorScreen
+import com.localnote.app.ui.editor.EditorViewModel
 import com.localnote.app.ui.library.LibraryScreen
 import com.localnote.app.ui.library.LibraryViewModel
 import com.localnote.app.ui.theme.LocalNoteTheme
 
 class MainActivity : ComponentActivity() {
     private val library by viewModels<LibraryViewModel>()
+    private val editor by viewModels<EditorViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val state by library.state.collectAsState()
+            val libraryState by library.state.collectAsState()
+            val editorState by editor.state.collectAsState()
+            val saveError by editor.saveError.collectAsState()
             LocalNoteTheme {
-                LibraryScreen(state, library::create, library::rename, library::delete, library::clearError)
+                if (editorState.notebook == null) {
+                    LibraryScreen(
+                        libraryState, editor::open, library::create, library::rename, library::delete,
+                        library::clearError,
+                    )
+                } else {
+                    EditorScreen(editorState, saveError != null, editor)
+                }
             }
         }
     }

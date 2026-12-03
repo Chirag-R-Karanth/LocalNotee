@@ -39,6 +39,7 @@ import com.localnote.app.domain.Notebook
 @Composable
 fun LibraryScreen(
     state: LibraryState,
+    onOpen: (Notebook) -> Unit,
     onCreate: (String) -> Unit,
     onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
@@ -85,6 +86,7 @@ fun LibraryScreen(
                         NotebookRow(
                             notebook,
                             enabled = !state.saving,
+                            onOpen = { onOpen(notebook) },
                             onRename = { dialog = LibraryDialog.Rename(notebook) },
                             onDelete = { dialog = LibraryDialog.Delete(notebook) },
                         )
@@ -104,8 +106,14 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun NotebookRow(notebook: Notebook, enabled: Boolean, onRename: () -> Unit, onDelete: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+private fun NotebookRow(
+    notebook: Notebook,
+    enabled: Boolean,
+    onOpen: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(), enabled = enabled) {
         Row(
             Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

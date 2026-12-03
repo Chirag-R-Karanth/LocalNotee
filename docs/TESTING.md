@@ -87,3 +87,12 @@ Then edit the task file to remove the cause and retry.
 - [x] Create a notebook and confirm its name appears in the library.
 - [x] Rename the notebook. Force-stop and reopen the app to verify the new title persists.
 - [x] Cancel deletion and confirm the notebook stays. Confirm deletion and verify the library becomes empty.
+
+## Pivot Phase 2 checklist
+
+- [x] Open a blank notebook page and draw a ballpoint stroke.
+- [x] Undo and redo the stroke. Confirm two-finger zoom and pan do not create ink.
+- [x] Turn off finger drawing and confirm finger strokes are ignored.
+- [x] Force-stop the app, reopen the notebook, and verify the committed stroke appears.
+- [ ] On a physical stylus device, verify palm rejection while the pen hovers or draws.
+- [ ] On that device, draw long continuous strokes and verify that ink follows the tip without noticeable lag or frame drops.

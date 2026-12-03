@@ -47,6 +47,8 @@ class StrokeAutosave(
         scope.launch { persist() }
     }
 
+    suspend fun awaitFlushed() = persist()
+
     private suspend fun persist() = writeLock.withLock {
         if (pending.isEmpty()) return@withLock
         val batch = pending.values.toList()

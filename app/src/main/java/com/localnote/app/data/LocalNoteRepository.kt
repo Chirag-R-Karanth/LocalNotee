@@ -76,7 +76,10 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
         }
 
     suspend fun saveStrokes(edits: List<StrokeEdit>) = editFiles {
-        val additions = edits.filterIsInstance<StrokeEdit.Save>().map { edit ->
+        // A notebook can be deleted while its editor still has a flush queued.
+        val changesByPage = edits.groupBy(StrokeEdit::pageId).filterKeys { db.pages().exists(it) }
+        if (changesByPage.isEmpty()) return@editFiles
+        val additions = changesByPage.values.flatten().filterIsInstance<StrokeEdit.Save>().map { edit ->
             val stroke = edit.value.stroke
             StrokeEntity(
                 stroke.id, stroke.pageId, stroke.tool, stroke.style.color, stroke.style.width,
@@ -86,7 +89,7 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
         }
         val obsolete = db.withTransaction {
             val now = System.currentTimeMillis()
-            val references = edits.groupBy(StrokeEdit::pageId).flatMap { (pageId, changes) ->
+            val references = changesByPage.flatMap { (pageId, changes) ->
                 changes.map(StrokeEdit::id).chunked(SQL_BATCH_SIZE).flatMap { ids ->
                     val previous = db.strokes().referencesForStrokes(pageId, ids)
                     db.strokes().deleteAll(pageId, ids)
