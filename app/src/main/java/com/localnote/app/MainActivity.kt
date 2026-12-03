@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = stringResource(R.string.hello_android))
+                        Text(text = stringResource(R.string.app_name))
                     }
                 }
             }

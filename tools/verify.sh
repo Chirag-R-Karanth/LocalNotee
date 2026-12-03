@@ -5,9 +5,9 @@ fail=0
 echo "== source manifest check =="
 bash tools/check_no_internet.sh || fail=1
 echo "== build =="
-./gradlew --console=plain :app:assembleDebug || fail=1
+./gradlew --console=plain assembleDebug || fail=1
 echo "== unit tests =="
-./gradlew --console=plain :app:testDebugUnitTest || fail=1
+./gradlew --console=plain test || fail=1
 echo "== lint =="
 ./gradlew --console=plain :app:lintDebug || fail=1
 echo "== merged manifest check =="

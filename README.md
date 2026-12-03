@@ -2,7 +2,13 @@
 
 Offline-first Android notebook + PDF annotator. Kotlin, Jetpack Compose, no accounts, no cloud, no INTERNET permission.
 
-## What this repo is
+## Build LocalNote
+
+Use JDK 17 or newer and Android SDK Platform 37. Run `bash tools/verify.sh` to build the debug APK, run JVM tests and lint, and check the manifests. Install `app/build/outputs/apk/debug/app-debug.apk` on Android 8.0 or later.
+
+For the current phase and verified features, see [phase progress](docs/PROGRESS.md). The release plan and storage architecture for this branch are in [architecture](docs/ARCHITECTURE.md).
+
+## Original repository workflow
 
 Code plus an **agent kit**: documents written so an AI coding agent never has to decide anything. The agent executes one small task at a time. A human reviews every task.
 

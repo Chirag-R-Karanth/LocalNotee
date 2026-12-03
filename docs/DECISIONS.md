@@ -52,3 +52,10 @@ Every row is final. The agent must not reopen any of them. A human changes a row
 - Log tag is always the constant `LocalNote`.
 - Strings shown to users go in `res/values/strings.xml`; keys listed in DESIGN_SPEC.
 - Test classes: `<ClassName>Test` in the same package under `app/src/test/java/...`. Test names: backtick sentences, e.g. `` `erase removes only intersected strokes` ``.
+
+## Pivot phase setup
+
+- Keep the existing native Compose application and Gradle wrapper on the new branch.
+- Use Room with KSP for generated database code. KSP is a build-time plugin and does not ship in the app.
+- Keep Android SDK and Gradle caches outside the checkout.
+- Target Android API 37, the latest stable major SDK. Update AGP and Gradle for API 37 support and retain the existing Kotlin Android plugin configuration.

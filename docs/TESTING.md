@@ -74,3 +74,9 @@ Actual:
 logcat (adb logcat -s LocalNote):
 ```
 Then edit the task file to remove the cause and retry.
+
+## Pivot Phase 0 manual checklist
+
+- [ ] Install the APK from `./gradlew assembleDebug`.
+- [ ] Start LocalNote from the launcher and confirm the starter screen appears.
+- [ ] Background and reopen the app. Confirm the starter screen remains visible and the process stays running.

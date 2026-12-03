@@ -1,4 +1,19 @@
-# ARCHITECTURE
+# LocalNote architecture
+
+The `pivot` branch uses a single Android activity with Compose and Material 3. The app stores all user data locally and requests no network permission.
+
+## Phase boundaries
+
+- `domain` holds notebook and page models and pure Kotlin logic.
+- `data` uses Room for metadata and objects. Stroke samples live in versioned binary files under app-private storage. A file must be durable before a transaction can publish a reference to it.
+- `ui` owns screens and exposes state through ViewModels and StateFlow.
+- `ink`, `pdf`, `audio`, and `study` are introduced in their corresponding phases. PDF imports keep their original document URI separate from page annotations. Export writes a new document.
+
+Phase status and verification are tracked in [PROGRESS.md](PROGRESS.md).
+
+## Original implementation plan
+
+The sections below document the pre-pivot task files for reference. The Room and binary-file design above supersedes the original JSON project store for new work on `pivot`.
 
 Sections are numbered. Task files cite them (e.g. "read ARCHITECTURE section 3").
 
