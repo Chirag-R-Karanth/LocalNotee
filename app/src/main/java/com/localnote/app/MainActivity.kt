@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,6 +18,13 @@ class MainActivity : ComponentActivity() {
     private val library by viewModels<LibraryViewModel>()
     private val editor by viewModels<EditorViewModel>()
 
+    private val importPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) library.importPdf(uri)
+    }
+    private val createPdf = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) editor.export(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -27,11 +35,12 @@ class MainActivity : ComponentActivity() {
             LocalNoteTheme {
                 if (editorState.notebook == null) {
                     LibraryScreen(
-                        libraryState, editor::open, library::create, library::rename, library::delete,
+                        libraryState, editor::open, library::create, { importPdf.launch(arrayOf("application/pdf")) },
+                        library::rename, library::delete,
                         library::clearError,
                     )
                 } else {
-                    EditorScreen(editorState, saveError != null, editor)
+                    EditorScreen(editorState, saveError != null, editor, libraryState.notebooks) { name -> createPdf.launch(name) }
                 }
             }
         }

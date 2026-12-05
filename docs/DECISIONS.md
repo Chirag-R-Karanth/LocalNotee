@@ -80,3 +80,11 @@ Every row is final. The agent must not reopen any of them. A human changes a row
 - Use Canvas paths and grain for calligraphy and pencil because stable AndroidX Ink exposes stock brush families but restricts custom family construction. Use Graphics Core's front buffer on Android 10 and newer and the regular Canvas on Android 8 and 9.
 - Store explicit and recognized shapes as vector outlines in the existing Room shape table. Persist shape edits and stroke edits in the same autosave transaction.
 - Use a 500 ms hold for shape recognition. Lasso movement uses drag and its toolbar applies discrete scale and rotation steps. Pen presets, the internal clipboard, and gesture options live in the current app session.
+
+## Pivot pages and PDF
+
+- Keep the original PDF's persisted read URI. A nullable page-level URI lets copied pages retain the source PDF when moved between notebooks. Room migration 1→2 adds the URI and the extendable-paper flag.
+- Render PDF pages through Android PdfRenderer with a 24 MiB bitmap cache. The editor prefetches adjacent pages, and the thumbnail strip and continuous browser request smaller images as they become visible.
+- Use native PdfDocument for flattened export through the Storage Access Framework. Rasterize imported PDF backgrounds and draw current annotations over them. The suggested export filename ends in “- annotated.pdf”.
+- Extend infinite paper in page-sized increments as the user pans to the bottom. Export extended pages as consecutive PDF sheets.
+- Use editable single-page view and a continuous page browser that opens the tapped page for editing.

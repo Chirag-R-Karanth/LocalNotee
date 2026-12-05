@@ -14,6 +14,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import com.localnote.app.domain.Notebook
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,10 +37,23 @@ import com.localnote.app.domain.ShapeType
 import com.localnote.app.ink.ArrowHead
 
 @Composable
-internal fun EditorScreen(state: EditorState, saveFailed: Boolean, editor: EditorViewModel) {
+internal fun EditorScreen(
+    state: EditorState,
+    saveFailed: Boolean,
+    editor: EditorViewModel,
+    notebooks: List<Notebook>,
+    export: (String) -> Unit,
+) {
     val notebook = state.notebook ?: return
     BackHandler(onBack = editor::close)
-    Scaffold { inset ->
+    val messages = remember { SnackbarHostState() }
+    LaunchedEffect(state.pageMessage) {
+        state.pageMessage?.let {
+            messages.showSnackbar(it)
+            editor.clearPageMessage()
+        }
+    }
+    Scaffold(snackbarHost = { SnackbarHost(messages) }) { inset ->
         Column(Modifier.fillMaxSize().padding(inset)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -67,7 +85,8 @@ internal fun EditorScreen(state: EditorState, saveFailed: Boolean, editor: Edito
                     label = { Text(stringResource(R.string.finger_draw)) },
                 )
             }
-            InkToolbar(state, editor)
+            PageControls(state, editor, notebooks) { export("${notebook.title} - annotated.pdf") }
+            if (!state.continuous) InkToolbar(state, editor)
             if (saveFailed) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -78,15 +97,18 @@ internal fun EditorScreen(state: EditorState, saveFailed: Boolean, editor: Edito
                 }
             }
             val page = state.page
-            if (page != null) {
-                key(page.id) {
+            if (state.continuous) {
+                ContinuousPages(state, editor, Modifier.weight(1f))
+            } else if (page != null) {
+                key(page.id, page.template) {
                     AndroidView(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         factory = { context ->
-                            InkPageView(context, page, editor::scratch, editor::erase, editor::add, editor::lasso,
+                            InkPageView(context, page, editor::growPage, editor::scratch, editor::erase, editor::add, editor::lasso,
                                 editor::moveSelection, { if (it == 2) editor.undo() else editor.redo() }, editor::add)
                         },
                         update = { canvas ->
+                            canvas.updatePaper(page)
                             canvas.fingerDraw = state.fingerDraw
                             canvas.tool = state.tool
                             canvas.style = state.presets.getValue(state.tool)
@@ -95,7 +117,7 @@ internal fun EditorScreen(state: EditorState, saveFailed: Boolean, editor: Edito
                             canvas.shapeOptions = state.shapeOptions
                             canvas.lasso = state.lasso
                             canvas.historyGestures = state.historyGestures
-                            canvas.show(state.strokes, state.shapes, state.selectionBounds())
+                            canvas.show(state.strokes, state.shapes, state.selectionBounds(), state.pdf)
                         },
                     )
                 }

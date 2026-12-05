@@ -41,6 +41,7 @@ fun LibraryScreen(
     state: LibraryState,
     onOpen: (Notebook) -> Unit,
     onCreate: (String) -> Unit,
+    onImport: () -> Unit,
     onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
     onErrorShown: () -> Unit,
@@ -74,6 +75,7 @@ fun LibraryScreen(
                     Text(stringResource(R.string.new_notebook))
                 }
             }
+            TextButton(onClick = onImport, enabled = !state.loading && !state.saving) { Text("Import PDF") }
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()

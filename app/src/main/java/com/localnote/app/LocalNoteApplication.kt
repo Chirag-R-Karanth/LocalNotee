@@ -3,6 +3,8 @@ package com.localnote.app
 import android.app.Application
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import com.localnote.app.pdf.PdfPages
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.localnote.app.data.LocalNoteDatabase
 import com.localnote.app.data.LocalNoteRepository
@@ -14,8 +16,16 @@ import kotlinx.coroutines.SupervisorJob
 class LocalNoteApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    internal val pdfPages by lazy { PdfPages(contentResolver) }
+
     val repository by lazy {
         val db = Room.databaseBuilder(this, LocalNoteDatabase::class.java, "localnote.db")
+            .addMigrations(object : Migration(1, 2) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE pages ADD COLUMN pdfSourceUri TEXT")
+                    db.execSQL("ALTER TABLE pages ADD COLUMN extendable INTEGER NOT NULL DEFAULT 0")
+                }
+            })
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {

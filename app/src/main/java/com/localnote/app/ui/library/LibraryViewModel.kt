@@ -1,6 +1,8 @@
 package com.localnote.app.ui.library
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
@@ -36,6 +38,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 mutableState.update { it.copy(notebooks = notebooks, loading = false) }
             }
         }
+    }
+
+    fun importPdf(uri: Uri) = mutate {
+        val app = getApplication<LocalNoteApplication>()
+        app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val (title, dimensions) = app.pdfPages.describe(uri)
+        repository.pageActions.importPdf(title, uri.toString(), dimensions)
     }
 
     fun create(title: String) = mutate { repository.createNotebook(title) }

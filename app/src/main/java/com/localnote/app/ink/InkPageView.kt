@@ -20,7 +20,8 @@ import kotlin.math.hypot
 
 internal class InkPageView(
     context: Context,
-    private val page: PageEntity,
+    private var page: PageEntity,
+    private val onGrow: (String, Float) -> Unit,
     private val onScratch: (List<InkPoint>, Float) -> List<RenderedStroke>?,
     private val onErase: (List<InkPoint>, EraserMode) -> List<RenderedStroke>,
     private val onShape: (VectorShape) -> List<VectorShape>,
@@ -29,7 +30,7 @@ internal class InkPageView(
     private val onHistoryGesture: (Int) -> Unit,
     private val onStroke: (RenderedStroke) -> List<RenderedStroke>,
 ) : FrameLayout(context) {
-    private val viewport = Viewport(page.width, page.height)
+    private val viewport = Viewport(page.width, page.height, page.extendable)
     private val dry = DryInkView(context, page)
     private val live = InProgressStrokesView(context)
     private val viewToPage = Matrix()
@@ -104,7 +105,16 @@ internal class InkPageView(
         })
     }
 
-    fun show(strokes: List<RenderedStroke>, shapes: List<VectorShape>, selection: PageRect?) {
+    fun updatePaper(newPage: PageEntity) {
+        if (newPage.height >= page.height) {
+            page = newPage
+            dry.page = newPage
+            viewport.grow(newPage.height)
+        }
+    }
+
+    fun show(strokes: List<RenderedStroke>, shapes: List<VectorShape>, selection: PageRect?, pdf: android.graphics.Bitmap?) {
+        dry.pdf = pdf
         selectionBounds = selection
         dry.shapes = shapes
         dry.selection = selection?.let { RectF(it.left - 4, it.top - 4, it.right + 4, it.bottom + 4) }
@@ -180,6 +190,12 @@ internal class InkPageView(
                         ) gestureMoved = true
                         if (gestureMoved) {
                             viewport.move(previous.x, previous.y, current.x, current.y, current.span / previous.span)
+                            if (viewport.nearBottom()) {
+                                page = page.copy(height = page.height + 841.89f)
+                                dry.page = page
+                                viewport.grow(page.height)
+                                onGrow(page.id, page.height)
+                            }
                             dry.place(viewport)
                         }
                     }

@@ -37,4 +37,17 @@ class ViewportTest {
         assertEquals(0.5f, viewport.zoom)
         assertEquals(25f, viewport.x)
     }
+
+    @Test
+    fun extendablePageFitsWidthAndCanGrowWithoutRepositioningInk() {
+        val viewport = Viewport(100f, 300f, extendable = true)
+        viewport.resize(100, 200)
+        assertEquals(1f, viewport.scale)
+        assertEquals(0f, viewport.y)
+        viewport.move(50f, 100f, 50f, 0f, 1f)
+        assertTrue(viewport.nearBottom())
+        viewport.grow(600f)
+        assertEquals(-100f, viewport.y)
+        assertFalse(viewport.nearBottom())
+    }
 }

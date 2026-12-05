@@ -1,6 +1,11 @@
 package com.localnote.app.ui.editor
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.net.Uri
+import com.localnote.app.data.PaperSize
+import com.localnote.app.domain.PageTemplate
+import com.localnote.app.pdf.exportNotebook
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -39,6 +44,11 @@ import kotlinx.coroutines.withContext
 internal data class EditorState(
     val notebook: Notebook? = null,
     val page: PageEntity? = null,
+    val pages: List<PageEntity> = emptyList(),
+    val pdf: Bitmap? = null,
+    val pageBusy: Boolean = false,
+    val pageMessage: String? = null,
+    val continuous: Boolean = false,
     val strokes: List<RenderedStroke> = emptyList(),
     val shapes: List<VectorShape> = emptyList(),
     val shapeTool: ShapeType? = null,
@@ -72,18 +82,57 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
     val saveError = localNote.strokeAutosave.error
 
     fun open(notebook: Notebook) {
+        mutableState.update { it.copy(notebook = notebook, pages = emptyList(), continuous = false) }
+        loadPage(notebook)
+    }
+
+    fun openPage(pageId: String) {
+        val current = mutableState.value
+        if (current.pageBusy) return
+        val notebook = current.notebook ?: return
+        mutableState.update { it.copy(continuous = false) }
+        if (current.page?.id != pageId) loadPage(notebook, pageId)
+    }
+
+    private fun loadPage(notebook: Notebook, pageId: String? = null) {
         loading?.cancel()
         undoHistory.clear()
         redoHistory.clear()
-        mutableState.update { it.copy(notebook = notebook, page = null, strokes = emptyList(), shapes = emptyList(), selection = emptySet(), canUndo = false, canRedo = false, loadFailed = false) }
+        mutableState.update {
+            it.copy(
+                page = null, pdf = null, strokes = emptyList(), shapes = emptyList(), selection = emptySet(),
+                canUndo = false, canRedo = false, loadFailed = false,
+            )
+        }
         loading = viewModelScope.launch {
             try {
                 localNote.strokeAutosave.awaitFlushed()
-                val page = localNote.repository.pages(notebook.id).first().first()
+                val pages = localNote.repository.pages(notebook.id).first()
+                val page = pages.firstOrNull { it.id == pageId } ?: pages.first()
                 val saved = localNote.repository.strokes(page.id).first()
                 val shapes = localNote.repository.shapes(page.id).first().map(VectorShape::from)
                 val strokes = withContext(Dispatchers.Default) { saved.map(BallpointInk::restore) }
-                mutableState.update { it.copy(page = page, strokes = strokes, shapes = shapes) }
+                val background = try {
+                    pdf(page, notebook)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.e("LocalNote", "Reading PDF page failed", error)
+                    mutableState.update { it.copy(pageMessage = "The source PDF is unavailable.") }
+                    null
+                }
+                mutableState.update { it.copy(page = page, pages = pages, strokes = strokes, shapes = shapes, pdf = background) }
+                for (neighbor in pages.subList((page.index - 1).coerceAtLeast(0), (page.index + 2).coerceAtMost(pages.size))) {
+                    if (neighbor.id != page.id) {
+                        try {
+                            pdf(neighbor, notebook)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Log.w("LocalNote", "Couldn't prefetch PDF page", error)
+                        }
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -93,7 +142,119 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    private suspend fun pdf(page: PageEntity, notebook: Notebook): Bitmap? {
+        val source = page.pdfSourceUri ?: notebook.sourcePdfUri ?: return null
+        val index = page.pdfPageIndex ?: return null
+        return localNote.pdfPages.bitmap(source, index)
+    }
+
+    suspend fun thumbnail(page: PageEntity, maxSide: Int): Bitmap {
+        val current = mutableState.value
+        val source = page.pdfSourceUri ?: current.notebook?.sourcePdfUri
+        val pdf = if (source != null && page.pdfPageIndex != null) {
+            localNote.pdfPages.bitmap(source, page.pdfPageIndex, maxSide)
+        } else null
+        val strokes = if (current.page?.id == page.id) current.strokes else
+            withContext(Dispatchers.Default) { localNote.repository.strokes(page.id).first().map(BallpointInk::restore) }
+        val shapes = if (current.page?.id == page.id) current.shapes else
+            localNote.repository.shapes(page.id).first().map(VectorShape::from)
+        return withContext(Dispatchers.Default) {
+            val scale = maxSide / maxOf(page.width, page.height)
+            Bitmap.createBitmap(
+                (page.width * scale).toInt().coerceAtLeast(1),
+                (page.height * scale).toInt().coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888,
+            ).also { bitmap ->
+                val transform = android.graphics.Matrix().apply { setScale(scale, scale) }
+                com.localnote.app.ink.PagePainter().draw(android.graphics.Canvas(bitmap), page, pdf, strokes, shapes, transform)
+            }
+        }
+    }
+
+    fun growPage(pageId: String, height: Float) {
+        mutableState.update { current ->
+            current.copy(
+                page = current.page?.let { if (it.id == pageId) it.copy(height = maxOf(it.height, height)) else it },
+                pages = current.pages.map { if (it.id == pageId) it.copy(height = maxOf(it.height, height)) else it },
+            )
+        }
+        viewModelScope.launch {
+            try {
+                localNote.repository.pageActions.grow(pageId, height)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("LocalNote", "Growing the page failed", error)
+                mutableState.update { it.copy(pageMessage = "Couldn't extend the page.") }
+            }
+        }
+    }
+
+    fun addPage(size: PaperSize, template: PageTemplate) = pageAction("Couldn't add the page.") { notebook, page ->
+        val id = localNote.repository.pageActions.add(notebook.id, page.id, size, template)
+        loadPage(notebook, id)
+    }
+
+    fun duplicatePage(destination: String? = null) = pageAction("Couldn't copy the page.") { notebook, page ->
+        val id = localNote.repository.pageActions.copy(page.id, destination ?: notebook.id)
+        if (destination == null || destination == notebook.id) loadPage(notebook, id)
+        else mutableState.update { it.copy(pageMessage = "Page copied.") }
+    }
+
+    fun movePage(pageId: String, offset: Int) = pageAction("Couldn't reorder pages.") { notebook, _ ->
+        localNote.repository.pageActions.move(notebook.id, pageId, offset)
+        val pages = localNote.repository.pages(notebook.id).first()
+        mutableState.update { current ->
+            current.copy(pages = pages, page = pages.firstOrNull { it.id == current.page?.id })
+        }
+    }
+
+    fun deletePage() = pageAction("Couldn't delete the page.") { notebook, page ->
+        val pages = mutableState.value.pages
+        if (pages.size <= 1) return@pageAction
+        val next = pages.getOrNull(page.index + 1) ?: pages[page.index - 1]
+        localNote.repository.pageActions.delete(notebook.id, page.id)
+        loadPage(notebook, next.id)
+    }
+
+    fun template(value: PageTemplate) = pageAction("Couldn't change the template.") { notebook, page ->
+        localNote.repository.pageActions.template(page.id, value)
+        val pages = localNote.repository.pages(notebook.id).first()
+        mutableState.update { it.copy(pages = pages, page = pages.first { row -> row.id == page.id }) }
+    }
+
+    fun export(destination: Uri) = pageAction("Couldn't export the PDF.") { notebook, _ ->
+        exportNotebook(localNote.contentResolver, localNote.repository, localNote.pdfPages, notebook, destination)
+        mutableState.update { it.copy(pageMessage = "PDF exported.") }
+    }
+
+    fun toggleContinuous() = mutableState.update { it.copy(continuous = !it.continuous) }
+    fun clearPageMessage() = mutableState.update { it.copy(pageMessage = null) }
+
+    private fun pageAction(message: String, action: suspend (Notebook, PageEntity) -> Unit) {
+        val current = mutableState.value
+        val notebook = current.notebook ?: return
+        val page = current.page ?: return
+        if (current.pageBusy) return
+        mutableState.update { it.copy(pageBusy = true, pageMessage = null) }
+        viewModelScope.launch {
+            try {
+                localNote.strokeAutosave.awaitFlushed()
+                check(localNote.strokeAutosave.error.value == null)
+                action(notebook, page)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("LocalNote", message, error)
+                mutableState.update { it.copy(pageMessage = message) }
+            } finally {
+                mutableState.update { it.copy(pageBusy = false) }
+            }
+        }
+    }
+
     fun close() {
+        if (mutableState.value.pageBusy) return
         loading?.cancel()
         localNote.strokeAutosave.flush()
         mutableState.update { it.copy(notebook = null) }

@@ -10,6 +10,9 @@ interface NotebookDao {
     @Query("SELECT * FROM notebooks ORDER BY updatedAt DESC, id")
     fun observeAll(): Flow<List<NotebookEntity>>
 
+    @Query("SELECT sourcePdfUri FROM notebooks WHERE id = :id")
+    suspend fun pdfSource(id: String): String?
+
     @Insert
     suspend fun insert(notebook: NotebookEntity)
 

@@ -1,5 +1,6 @@
 package com.localnote.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -39,4 +40,6 @@ data class PageEntity(
     val height: Float,
     val template: PageTemplate,
     val pdfPageIndex: Int?,
+    val pdfSourceUri: String? = null,
+    @ColumnInfo(defaultValue = "0") val extendable: Boolean = false,
 )

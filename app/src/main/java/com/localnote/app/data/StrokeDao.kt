@@ -13,6 +13,9 @@ interface StrokeDao {
     @Query("SELECT * FROM strokes WHERE pageId = :pageId ORDER BY createdAt, rowid")
     fun observeForPage(pageId: String): Flow<List<StrokeEntity>>
 
+    @Query("SELECT * FROM strokes WHERE pageId = :pageId ORDER BY createdAt, rowid")
+    suspend fun list(pageId: String): List<StrokeEntity>
+
     @Query("SELECT pointsBlobRef FROM strokes WHERE pageId = :pageId AND id IN (:ids)")
     suspend fun referencesForStrokes(pageId: String, ids: List<String>): List<String>
 

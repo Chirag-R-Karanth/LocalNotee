@@ -47,9 +47,15 @@ Verification: The latest debug APK passed `assembleDebug`, `test` (17 tests), `l
 
 Known issue: The emulator generated Android system ANR dialogs during startup. Physical-device pen latency and frame pacing remain unverified.
 
+## Phase 4 · Pages and PDF
+
+- [x] PDF picker, lazy page rendering, adjacent prefetch, and separate annotations
+- [x] Page insertion, duplication, reordering, deletion, copying, thumbnails, and templates
+- [x] Native flattened PDF export to a new document
+- [ ] Verify build, tests, launch, and PDF workflow on Android
+
 ## Remaining phases
 
-- [ ] Phase 4 · Pages and PDF
 - [ ] Phase 5 · Page objects
 - [ ] Phase 6 · Audio
 - [ ] Phase 7 · Study and backup

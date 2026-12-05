@@ -23,6 +23,10 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
     private val fileLock = Mutex()
     private var collected = false
 
+    internal val pageActions = PageActions(db, files, ::pageWrite)
+
+    private suspend fun pageWrite(action: suspend () -> Unit) = editFiles(action)
+
     val notebooks: Flow<List<Notebook>> = db.notebooks().observeAll().map { rows ->
         rows.map(NotebookEntity::toDomain)
     }
