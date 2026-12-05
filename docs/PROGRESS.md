@@ -52,7 +52,11 @@ Known issue: The emulator generated Android system ANR dialogs during startup. P
 - [x] PDF picker, lazy page rendering, adjacent prefetch, and separate annotations
 - [x] Page insertion, duplication, reordering, deletion, copying, thumbnails, and templates
 - [x] Native flattened PDF export to a new document
-- [ ] Verify build, tests, launch, and PDF workflow on Android
+- [x] Verify build, tests, launch, and PDF workflow on Android
+
+Verification: Debug build, lint, 18 JVM tests, and the Internet-permission check passed. Android API 30 reopened a migrated notebook and exercised picking and rendering an original two-page PDF, adding ink, inserting and duplicating a Grid page, reordering and deletion, and exporting. The flattened file has three pages and the original PDF was byte-for-byte unchanged. A SQLite check confirmed the final page order.
+
+Known limitation: Continuous mode browses rendered pages. Tap a page to open its editable canvas. Export rasterizes imported PDF backgrounds.
 
 ## Remaining phases
 

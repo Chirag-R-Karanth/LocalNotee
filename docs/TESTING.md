@@ -106,7 +106,7 @@ Then edit the task file to remove the cause and retry.
 
 ## Pivot Phase 4 checklist
 
-- [ ] Upgrade an existing notebook database and verify older ink and shapes still open.
-- [ ] Import a two-page PDF using the Android picker and confirm the original page artwork appears.
-- [ ] Draw on the PDF. Insert, duplicate, reorder, and delete a blank page.
-- [ ] Export a flattened copy through the picker. Verify the page count and confirm the source file is byte-for-byte unchanged.
+- [x] Upgrade an existing notebook database and verify older ink and shapes still open.
+- [x] Import a two-page PDF using the Android picker and confirm the original page artwork appears.
+- [x] Draw on the PDF. Insert, duplicate, reorder, and delete a blank page.
+- [x] Export a flattened copy through the picker. Verify the page count and confirm the source file is byte-for-byte unchanged.
