@@ -99,7 +99,7 @@ Then edit the task file to remove the cause and retry.
 
 ## Pivot Phase 3 checklist
 
-- [ ] Open a notebook, draw with the standard and custom pen renderers, and undo and redo.
-- [ ] Draw an explicit arrow and reopen the notebook to verify its persistence alongside the ink.
-- [ ] Lasso the drawing, duplicate the selection, and undo the duplication.
+- [x] Open a notebook, draw with the standard and custom pen renderers, and undo and redo.
+- [x] Draw an explicit arrow and reopen the notebook to verify its persistence alongside the ink.
+- [x] Lasso the drawing, duplicate the selection, and undo the duplication.
 - [ ] On physical hardware, check front-buffer pencil and calligraphy behavior, palm rejection, and frame pacing.

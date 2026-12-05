@@ -41,7 +41,11 @@ The user authorized Phase 3. Physical stylus palm rejection, pen latency, and fr
 - [x] Implement pen presets, highlighting, stroke erasing, partial erasing, and scratch erasing
 - [x] Implement explicit vector shapes, arrows, and draw-and-hold recognition
 - [x] Implement lasso editing and command history
-- [ ] Verify the debug build, unit tests, and app launch
+- [x] Verify the debug build, unit tests, and app launch
+
+Verification: The latest debug APK passed `assembleDebug`, `test` (17 tests), `lintDebug`, and the Internet-permission check. Android API 30 instrumentation exercised pen drawing, arrow creation, undo and redo, reopening, lasso duplication, and undoing the duplicate. The reopened page contained three original pen strokes and one vector arrow, with a clean SQLite integrity check.
+
+Known issue: The emulator generated Android system ANR dialogs during startup. Physical-device pen latency and frame pacing remain unverified.
 
 ## Remaining phases
 
