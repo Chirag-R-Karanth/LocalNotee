@@ -83,7 +83,7 @@ internal fun EditorScreen(state: EditorState, saveFailed: Boolean, editor: Edito
                     AndroidView(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         factory = { context ->
-                            InkPageView(context, page, editor::erase, editor::add, editor::lasso,
+                            InkPageView(context, page, editor::scratch, editor::erase, editor::add, editor::lasso,
                                 editor::moveSelection, { if (it == 2) editor.undo() else editor.redo() }, editor::add)
                         },
                         update = { canvas ->

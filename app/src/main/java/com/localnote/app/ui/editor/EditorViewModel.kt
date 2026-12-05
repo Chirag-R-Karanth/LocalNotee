@@ -107,6 +107,13 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         return edit(if (targets.isEmpty()) current.strokes + stroke else current.strokes.filterNot { it.id in targets })
     }
 
+    fun scratch(path: List<InkPoint>, duration: Float): List<RenderedStroke>? {
+        val strokes = mutableState.value.strokes
+        val targets = scratch.targets(path, duration, strokes.map(RenderedStroke::data))
+        if (targets.isEmpty()) return null
+        return edit(strokes.filterNot { it.id in targets })
+    }
+
     fun erase(path: List<InkPoint>, mode: EraserMode): List<RenderedStroke> {
         val current = mutableState.value.strokes
         if (path.isEmpty()) return current
@@ -224,7 +231,7 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
             current.shapes.map { shape ->
                 if (shape.id !in current.selection) shape else shape.copy(
                     points = shape.points.map(move),
-                    style = shape.style.copy(color = color ?: shape.style.color, width = shape.style.width * scale),
+                    style = shape.style.copy(color = color ?: shape.style.color, width = (shape.style.width * scale).coerceIn(.5f, 128f)),
                 )
             },
         )

@@ -41,7 +41,7 @@ internal fun SampledStroke.transform(
         data[i] = point.x
         data[i + 1] = point.y
     }
-    val style = stroke.style.copy(color = color, width = stroke.style.width * widthScale)
+    val style = stroke.style.copy(color = color, width = (stroke.style.width * widthScale).coerceIn(.5f, 128f))
     return SampledStroke(
         stroke.copy(
             id = id, pageId = page, style = style, bounds = data.bounds(style.width / 2),

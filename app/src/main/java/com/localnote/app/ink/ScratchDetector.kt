@@ -13,10 +13,12 @@ internal data class ScratchConfig(
 )
 
 internal class ScratchDetector(private val config: ScratchConfig = ScratchConfig()) {
-    fun targets(scribble: FloatArray, existing: List<SampledStroke>): Set<String> {
-        if (existing.isEmpty() || scribble.size < 24 || scribble.last() > config.durationMs) return emptySet()
-        val points = scribble.points()
-        val bounds = scribble.bounds(0f)
+    fun targets(scribble: FloatArray, existing: List<SampledStroke>): Set<String> =
+        targets(scribble.points(), scribble.lastOrNull() ?: 0f, existing)
+
+    fun targets(points: List<InkPoint>, durationMs: Float, existing: List<SampledStroke>): Set<String> {
+        if (existing.isEmpty() || points.size < config.reversals + 2 || durationMs > config.durationMs) return emptySet()
+        val bounds = points.envelope() ?: return emptySet()
         if (bounds.right - bounds.left > config.maxWidth || bounds.bottom - bounds.top > config.maxHeight) return emptySet()
         val simplified = mutableListOf(points.first())
         points.drop(1).forEach { if ((it - simplified.last()).length() >= config.sampleSpacing) simplified += it }

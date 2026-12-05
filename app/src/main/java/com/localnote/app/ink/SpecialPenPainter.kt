@@ -38,6 +38,8 @@ internal class SpecialPenPainter {
                 path.lineTo(x + dx - nx, y + dy - ny)
                 path.close()
                 canvas.drawPath(path, paint)
+                paint.strokeWidth = style.width * .14f
+                canvas.drawLine(x, y, x + dx, y + dy, paint)
             } else {
                 val length = sqrt(dx * dx + dy * dy)
                 if (length == 0f) continue

@@ -21,6 +21,7 @@ import kotlin.math.hypot
 internal class InkPageView(
     context: Context,
     private val page: PageEntity,
+    private val onScratch: (List<InkPoint>, Float) -> List<RenderedStroke>?,
     private val onErase: (List<InkPoint>, EraserMode) -> List<RenderedStroke>,
     private val onShape: (VectorShape) -> List<VectorShape>,
     private val onSelect: (List<InkPoint>) -> Unit,
@@ -65,6 +66,8 @@ internal class InkPageView(
         }
     var historyGestures = true
     private var activeShapeTool: ShapeType? = null
+    private var lastScratchCheck = 0L
+    private var gestureStart = 0L
     private var activeSpecial = false
     private val specialSamples = mutableListOf<Float>()
     private var activeLasso = false
@@ -165,6 +168,7 @@ internal class InkPageView(
                     val pointer = event.findPointerIndex(active)
                     collectPath(event, pointer)
                     if (activeStroke != null) live.addToStroke(event, active)
+                    checkScratch(event.eventTime)
                     updatePreview()
                 } else if (multiTouch && !stylusHover) {
                     val previous = gesture
@@ -218,6 +222,8 @@ internal class InkPageView(
         if (!dry.transform.invert(viewToPage)) return
         val id = event.getPointerId(index)
         requestUnbufferedDispatch(event)
+        gestureStart = event.eventTime
+        lastScratchCheck = event.eventTime
         eraseGesture = eraser
         activeShapeTool = shapeTool
         activeLasso = lasso
@@ -283,6 +289,20 @@ internal class InkPageView(
                 event.getHistoricalPressure(index, history), event.getHistoricalEventTime(history))
         }
         append(event.getX(index), event.getY(index), event.getPressure(index), event.eventTime)
+    }
+
+    private fun checkScratch(time: Long) {
+        if (tool == InkTool.Highlighter || (activeStroke == null && !activeSpecial) ||
+            erasePoints.size < 6 || time - lastScratchCheck < 32 || time - gestureStart > 650
+        ) return
+        lastScratchCheck = time
+        val updated = onScratch(erasePoints, (time - gestureStart).toFloat()) ?: return
+        activeStroke?.let { id ->
+            live.cancelStroke(id)
+            activeBrushes.remove(id)
+        }
+        clearGesture()
+        dry.update(updated)
     }
 
     private fun snap() {
