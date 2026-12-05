@@ -34,11 +34,17 @@ Known issue: The software emulator showed system-level timeouts, so the final UI
 
 Verification: `./gradlew assembleDebug test lintDebug` passed with eight JVM tests. The packaged APK has no Internet permission. The Android API 30 smoke test exercised stylus input, undo, redo, two-finger zoom and pan, process restart, and the finger-draw toggle. The reopened editor displayed the stored stroke, and its binary checksum matched.
 
-Gate: Physical stylus palm rejection, pen latency, and frame pacing are pending. Phase 3 requires the user's on-device confirmation.
+The user authorized Phase 3. Physical stylus palm rejection, pen latency, and frame pacing remain unverified.
+
+## Phase 3 · Drawing tools
+
+- [x] Implement pen presets, highlighting, stroke erasing, partial erasing, and scratch erasing
+- [x] Implement explicit vector shapes, arrows, and draw-and-hold recognition
+- [x] Implement lasso editing and command history
+- [ ] Verify the debug build, unit tests, and app launch
 
 ## Remaining phases
 
-- [ ] Phase 3 · Drawing tools
 - [ ] Phase 4 · Pages and PDF
 - [ ] Phase 5 · Page objects
 - [ ] Phase 6 · Audio

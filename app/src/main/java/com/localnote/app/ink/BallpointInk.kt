@@ -3,6 +3,7 @@ package com.localnote.app.ink
 import androidx.ink.brush.Brush
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.StockBrushes
+import androidx.ink.brush.SelfOverlap
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.StrokeInput
 import com.localnote.app.domain.InkTool
@@ -13,15 +14,20 @@ import com.localnote.app.domain.StrokeStyle
 import java.util.UUID
 import androidx.ink.strokes.Stroke as InkStroke
 
-internal data class RenderedStroke(val data: SampledStroke, val ink: InkStroke) {
+internal data class RenderedStroke(val data: SampledStroke, val ink: InkStroke?) {
     val id get() = data.stroke.id
 }
 
 internal object BallpointInk {
-    private val style = StrokeStyle(0xff202238.toInt(), 2.8f, 1f)
-    val brush by lazy { brush(style) }
+    fun preset(tool: InkTool) = when (tool) {
+        InkTool.Ballpoint -> StrokeStyle(0xff202238.toInt(), 2.8f, 1f)
+        InkTool.Fountain -> StrokeStyle(0xff20396b.toInt(), 4.5f, 1f)
+        InkTool.Pencil -> StrokeStyle(0xff303039.toInt(), 2f, .65f)
+        InkTool.Calligraphy -> StrokeStyle(0xff202238.toInt(), 6f, 1f)
+        InkTool.Highlighter -> StrokeStyle(0xffffd440.toInt(), 18f, .42f)
+    }
 
-    fun capture(pageId: String, ink: InkStroke): RenderedStroke {
+    fun capture(pageId: String, ink: InkStroke, tool: InkTool, style: StrokeStyle): RenderedStroke {
         val input = StrokeInput()
         val samples = FloatArray(ink.inputs.size * 4)
         var left = Float.POSITIVE_INFINITY
@@ -44,7 +50,7 @@ internal object BallpointInk {
         val stroke = Stroke(
             id = UUID.randomUUID().toString(),
             pageId = pageId,
-            tool = InkTool.Ballpoint,
+            tool = tool,
             style = style,
             bounds = PageRect(left - radius, top - radius, right + radius, bottom + radius),
             createdAt = System.currentTimeMillis(),
@@ -52,7 +58,19 @@ internal object BallpointInk {
         return RenderedStroke(SampledStroke(stroke, samples), ink)
     }
 
+    fun isSpecial(tool: InkTool) = tool == InkTool.Pencil || tool == InkTool.Calligraphy
+
+    fun captureSpecial(page: String, tool: InkTool, style: StrokeStyle, samples: FloatArray): RenderedStroke =
+        RenderedStroke(
+            SampledStroke(
+                Stroke(UUID.randomUUID().toString(), page, tool, style, samples.bounds(style.width / 2), System.currentTimeMillis()),
+                samples,
+            ),
+            null,
+        )
+
     fun restore(data: SampledStroke): RenderedStroke {
+        if (isSpecial(data.stroke.tool)) return RenderedStroke(data, null)
         val batch = MutableStrokeInputBatch()
         val samples = data.samples
         for (offset in samples.indices step 4) {
@@ -65,12 +83,16 @@ internal object BallpointInk {
             ) continue
             batch.add(InputToolType.UNKNOWN, x, y, time.toLong(), pressure = pressure)
         }
-        return RenderedStroke(data, InkStroke(brush(data.stroke.style), batch))
+        return RenderedStroke(data, InkStroke(brush(data.stroke.tool, data.stroke.style), batch))
     }
 
-    private fun brush(style: StrokeStyle) = Brush.createWithColorIntArgb(
-        family = StockBrushes.marker(),
-        colorIntArgb = style.color,
+    fun brush(tool: InkTool, style: StrokeStyle) = Brush.createWithColorIntArgb(
+        family = when (tool) {
+            InkTool.Fountain -> StockBrushes.pressurePen()
+            InkTool.Highlighter -> StockBrushes.highlighter(SelfOverlap.DISCARD)
+            else -> StockBrushes.marker()
+        },
+        colorIntArgb = (style.color and 0xffffff) or ((style.opacity * 255).toInt() shl 24),
         size = style.width,
         epsilon = 0.1f,
     )

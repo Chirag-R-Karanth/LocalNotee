@@ -20,6 +20,7 @@ class StrokeAutosave(
     private val scope: CoroutineScope,
 ) {
     private val pending = LinkedHashMap<String, StrokeEdit>()
+    private val pendingShapes = LinkedHashMap<String, ShapeEdit>()
     private val writeLock = Mutex()
     private var timer: Job? = null
     private val failure = MutableStateFlow<Throwable?>(null)
@@ -32,6 +33,15 @@ class StrokeAutosave(
                 SampledStroke(edit.value.stroke, edit.value.samples.copyOf()),
             )
         }
+        schedule()
+    }
+
+    internal fun enqueue(edit: ShapeEdit) {
+        pendingShapes[edit.shape.id] = edit
+        schedule()
+    }
+
+    private fun schedule() {
         if (timer == null) {
             timer = scope.launch {
                 delay(AUTOSAVE_INTERVAL_MS)
@@ -50,10 +60,14 @@ class StrokeAutosave(
     suspend fun awaitFlushed() = persist()
 
     private suspend fun persist() = writeLock.withLock {
-        if (pending.isEmpty()) return@withLock
+        if (pending.isEmpty() && pendingShapes.isEmpty()) return@withLock
+        val shapes = pendingShapes.values.toList()
         val batch = pending.values.toList()
         try {
-            repository.saveStrokes(batch)
+            repository.saveDrawing(batch, shapes)
+            shapes.forEach { edit ->
+                if (pendingShapes[edit.shape.id] === edit) pendingShapes.remove(edit.shape.id)
+            }
             batch.forEach { edit ->
                 if (pending[edit.id] === edit) pending.remove(edit.id)
             }

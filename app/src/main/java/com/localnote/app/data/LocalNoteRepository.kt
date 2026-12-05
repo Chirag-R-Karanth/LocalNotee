@@ -75,10 +75,13 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
             }
         }
 
-    suspend fun saveStrokes(edits: List<StrokeEdit>) = editFiles {
+    internal fun shapes(pageId: String) = db.objects().observeShapes(pageId)
+
+    internal suspend fun saveDrawing(edits: List<StrokeEdit>, shapes: List<ShapeEdit>) = editFiles {
         // A notebook can be deleted while its editor still has a flush queued.
         val changesByPage = edits.groupBy(StrokeEdit::pageId).filterKeys { db.pages().exists(it) }
-        if (changesByPage.isEmpty()) return@editFiles
+        val shapesByPage = shapes.groupBy { it.shape.pageId }.filterKeys { db.pages().exists(it) }
+        if (changesByPage.isEmpty() && shapesByPage.isEmpty()) return@editFiles
         val additions = changesByPage.values.flatten().filterIsInstance<StrokeEdit.Save>().map { edit ->
             val stroke = edit.value.stroke
             StrokeEntity(
@@ -97,6 +100,13 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
                 }.also { db.notebooks().touchByPage(pageId, now) }
             }
             db.strokes().insertAll(additions)
+            for ((page, changes) in shapesByPage) {
+                for (edit in changes) when (edit) {
+                    is ShapeEdit.Save -> db.objects().save(edit.shape)
+                    is ShapeEdit.Remove -> db.objects().delete(edit.shape)
+                }
+                db.notebooks().touchByPage(page, now)
+            }
             references
         }
         files.remove(obsolete)

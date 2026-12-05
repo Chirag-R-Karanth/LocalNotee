@@ -73,3 +73,10 @@ Every row is final. The agent must not reopen any of them. A human changes a row
 - Open the first page of a notebook. Fit the page initially, then apply two-finger zoom between 0.5× and 8× relative to the fit and pan within the page bounds.
 - Finger drawing starts enabled. A stylus gets priority during hover or contact. The finger-draw control affects the current app session.
 - Keep undo and redo per open editor session. Replay stroke commands through the same autosave pipeline used for new ink.
+
+## Pivot drawing tools
+
+- Use stock AndroidX Ink for ballpoint, fountain, and highlighter. Draw committed highlights with multiply blending before the other annotations. PDF background composition belongs to Phase 4.
+- Use Canvas paths and grain for calligraphy and pencil because stable AndroidX Ink exposes stock brush families but restricts custom family construction. Use Graphics Core's front buffer on Android 10 and newer and the regular Canvas on Android 8 and 9.
+- Store explicit and recognized shapes as vector outlines in the existing Room shape table. Persist shape edits and stroke edits in the same autosave transaction.
+- Use a 500 ms hold for shape recognition. Lasso movement uses drag and its toolbar applies discrete scale and rotation steps. Pen presets, the internal clipboard, and gesture options live in the current app session.

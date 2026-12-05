@@ -54,6 +54,7 @@ ksp {
 dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.ink.authoring)
+    implementation(libs.androidx.graphics.core)
     implementation(libs.androidx.ink.brush)
     implementation(libs.androidx.ink.strokes)
     implementation(libs.androidx.ink.rendering)

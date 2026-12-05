@@ -21,4 +21,16 @@
     <string name="ink_save_error">Couldn’t save ink.</string>
     <string name="page_load_error">Couldn’t open the page.</string>
     <string name="retry">Retry</string>
+    <string name="ballpoint_pen">Ballpoint</string>
+    <string name="fountain_pen">Fountain</string>
+    <string name="highlighter_pen">Highlighter</string>
+    <string name="stroke_eraser">Stroke eraser</string>
+    <string name="partial_eraser">Partial eraser</string>
+    <string name="ink_blue">Blue</string>
+    <string name="ink_red">Red</string>
+    <string name="ink_yellow">Yellow</string>
+    <string name="ink_black">Black</string>
+    <string name="ink_width">%1$.1f pt</string>
+    <string name="pencil_pen">Pencil</string>
+    <string name="calligraphy_pen">Calligraphy</string>
 </resources>
