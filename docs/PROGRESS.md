@@ -84,7 +84,11 @@ Pending device checks: Audio audibility, the visual playback highlight, notifica
 - [x] Implement notebook flashcards and FSRS review, quiz, and mind maps
 - [x] Implement study JSON import, study prompt export, and notebook search
 - [x] Implement notebook backup and restore with embedded media
-- [ ] Verify build, tests, launch, and the study and backup workflows
+- [x] Verify build, tests, launch, and the study and backup workflows
+
+Verification: Debug build, lint, 22 JVM tests, and the Internet-permission check passed. Android API 30 upgraded the existing database, found a notebook via a comment, imported study JSON, reviewed a flashcard, answered a quiz question, and opened the mind map. Export and restore produced separate page and notebook IDs. Reopening the restored notebook displayed the embedded image and its comment, and SQLite integrity and foreign-key checks passed.
+
+Pending checks: Manual study creation, crop and study prompt export, malformed JSON, and restore of backups containing ink, PDF, or audio.
 
 ## Remaining phases
 

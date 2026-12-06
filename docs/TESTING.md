@@ -133,6 +133,7 @@ Then edit the task file to remove the cause and retry.
 
 - [x] Search for an object on a page and open the matching notebook.
 - [x] Import study JSON and review a flashcard, answer a quiz question, and open the mind map.
-- [ ] Export a notebook backup and restore it as a separate notebook. Check the drawing and attached content.
+- [x] Export a notebook backup and restore it as a separate notebook. Reopen the embedded image and comment.
+- [ ] Restore a backup that contains ink, a PDF, and an audio clip.
 - [ ] Create manual study items, attach a selected page region to a flashcard, and export the study prompt.
 - [ ] Verify invalid study JSON and malformed archives show an error and preserve existing notes.
