@@ -17,6 +17,8 @@ import kotlinx.coroutines.SupervisorJob
 class LocalNoteApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    internal val audioScope get() = scope
+
     internal val pdfPages by lazy { PdfPages(contentResolver) }
 
     internal val objectImages by lazy { ObjectImages(contentResolver) }

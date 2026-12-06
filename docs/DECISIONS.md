@@ -95,3 +95,7 @@ Every row is final. The agent must not reopen any of them. A human changes a row
 - Place objects by tapping the page. Selection supports drag, discrete resize and rotation controls for text and images, and lasso operations. Comments and bookmarks jump to the associated page.
 - Keep read access to an image chosen through the Android picker. Capture camera images into app-private storage through FileProvider. Draw objects into the flattened export.
 - Parse PDF outlines locally with bounded memory. Recognize page destinations and standard uncompressed or Flate-compressed object streams. The panel is available when the parser resolves outline entries.
+
+## Phase 6 audio
+
+The foreground microphone service writes AAC to a private M4A file. It publishes a recording session once Room has the clip row, so ink autosave can reference the clip immediately. Stroke offsets use Android's monotonic clock and the elapsed time in the stroke samples. Imported audio is copied into private storage so playback remains available offline if the source moves. Playback uses platform audio focus and stops when focus is lost.

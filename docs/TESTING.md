@@ -118,3 +118,12 @@ Then edit the task file to remove the cause and retry.
 - [x] Insert an image through the Android file picker, place it at center, and verify it appears when the notebook reopens.
 - [x] Restart the app and confirm the image, comment, and bookmark reopen.
 - [ ] Take a photo on a physical Android device and verify the saved photo reopens.
+
+## Pivot Phase 6 checklist
+
+- [ ] Grant microphone access, record a clip, and draw on the page during recording.
+- [ ] Stop and confirm the clip and linked stroke are saved.
+- [ ] Open Play from a stroke and tap the linked stroke. Confirm audio seeks and the playback highlight appears.
+- [ ] Use the notification to stop a background recording. Verify the clip reopens.
+- [ ] Attach a local audio file from the system picker and play it.
+- [ ] On physical hardware, check microphone access, audible playback, and interruption handling.

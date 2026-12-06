@@ -36,6 +36,10 @@ import com.localnote.app.domain.Notebook
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import com.localnote.app.LocalNoteApplication
+import com.localnote.app.audio.AudioPlayer
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +64,18 @@ internal fun EditorScreen(
 ) {
     val notebook = state.notebook ?: return
     val context = LocalContext.current
+    val app = context.applicationContext as LocalNoteApplication
+    val player = remember(notebook.id) { AudioPlayer(context) }
+    DisposableEffect(player) { onDispose { player.stop() } }
+    val playback by player.playback.collectAsState()
+    val clipRows by remember(notebook.id) { app.repository.observeAudio(notebook.id) }.collectAsState(emptyList())
+    val clips = clipRows.filter { it.durationMs > 0L }
+    var listening by remember(notebook.id) { mutableStateOf(false) }
+    val playingStroke = playback?.let { playing ->
+        state.strokes.asSequence().map { it.data.stroke }
+            .filter { it.audioClipId == playing.clipId && it.audioOffsetMs?.let { ms -> ms <= playing.positionMs } == true }
+            .maxByOrNull { it.audioOffsetMs ?: 0L }
+    }
     var itemMode by remember(notebook.id) { mutableStateOf<ItemMode?>(null) }
     var textDraft by remember { mutableStateOf<TextDraft?>(null) }
     var pendingImage by remember(notebook.id) { mutableStateOf<Uri?>(null) }
@@ -86,6 +102,7 @@ internal fun EditorScreen(
     val changeItemMode: (ItemMode?) -> Unit = { mode ->
         pendingImage = null
         itemMode = null
+        listening = false
         when (mode) {
             ItemMode.Files -> imagePicker.launch(arrayOf("image/*"))
             ItemMode.Camera -> {
@@ -106,7 +123,16 @@ internal fun EditorScreen(
     }
     val tapObject by rememberUpdatedState<(InkPoint) -> Unit>({ point ->
         val page = state.page
-        if (page != null) when (itemMode) {
+        if (listening) {
+            val stroke = state.strokes.asReversed().asSequence().map { it.data.stroke }.firstOrNull {
+                val bounds = it.bounds
+                it.audioClipId != null && point.x in (bounds.left - 12f)..(bounds.right + 12f) &&
+                    point.y in (bounds.top - 12f)..(bounds.bottom + 12f)
+            }
+            val clip = clips.firstOrNull { it.id == stroke?.audioClipId }
+            if (clip != null) player.play(clip, stroke?.audioOffsetMs ?: 0L)
+            else editor.showPageMessage("Tap a stroke linked to a recording.")
+        } else if (page != null) when (itemMode) {
             ItemMode.Sticky, ItemMode.Text -> {
                 textDraft = TextDraft(point, null, itemMode == ItemMode.Sticky)
                 itemMode = null
@@ -167,6 +193,11 @@ internal fun EditorScreen(
                     label = { Text(stringResource(R.string.finger_draw)) },
                 )
             }
+            AudioTools(notebook.id, clips, player, listening, { enabled ->
+                changeItemMode(null)
+                listening = enabled
+                if (enabled) editor.showPageMessage("Tap a stroke linked to a recording.")
+            }, editor::showPageMessage)
             PageControls(state, editor, notebooks) { export("${notebook.title} - annotated.pdf") }
             if (!state.continuous) {
                 ObjectTools(state, editor, itemMode, changeItemMode) { item ->
@@ -205,7 +236,7 @@ internal fun EditorScreen(
                         },
                         update = { canvas ->
                             canvas.updatePaper(page)
-                            canvas.objectInput = itemMode != null
+                            canvas.objectInput = itemMode != null || listening
                             canvas.fingerDraw = state.fingerDraw
                             canvas.tool = state.tool
                             canvas.style = state.presets.getValue(state.tool)
@@ -214,7 +245,7 @@ internal fun EditorScreen(
                             canvas.shapeOptions = state.shapeOptions
                             canvas.lasso = state.lasso
                             canvas.historyGestures = state.historyGestures
-                            canvas.show(state.strokes, state.shapes, state.selectionBounds(), state.pdf, state.items, state.images)
+                            canvas.show(state.strokes, state.shapes, playingStroke?.bounds ?: state.selectionBounds(), state.pdf, state.items, state.images)
                         },
                     )
                 }

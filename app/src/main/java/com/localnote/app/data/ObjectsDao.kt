@@ -29,6 +29,9 @@ interface ObjectsDao {
     @Query("SELECT * FROM audio_clips WHERE notebookId = :notebookId ORDER BY startedAt, id")
     fun observeAudio(notebookId: String): Flow<List<AudioClipEntity>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM audio_clips WHERE id = :id)")
+    suspend fun hasAudio(id: String): Boolean
+
     @Upsert suspend fun save(shape: ShapeObjectEntity)
     @Upsert suspend fun save(sticky: StickyNoteEntity)
     @Upsert suspend fun save(textBox: TextBoxEntity)

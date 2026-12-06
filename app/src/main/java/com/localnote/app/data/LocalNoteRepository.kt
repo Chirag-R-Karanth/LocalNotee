@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 
 class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
     private val db = database
+    private val audioDirectory = File(storage, "audio")
     private val files = StrokeFiles(File(storage, "ink"))
     private val fileLock = Mutex()
     private var collected = false
@@ -32,6 +33,10 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
     val notebooks: Flow<List<Notebook>> = db.notebooks().observeAll().map { rows ->
         rows.map(NotebookEntity::toDomain)
     }
+
+    fun observeAudio(notebookId: String) = db.objects().observeAudio(notebookId)
+    suspend fun saveAudio(clip: AudioClipEntity) = db.objects().save(clip)
+    suspend fun deleteAudio(clip: AudioClipEntity) = editFiles { db.objects().delete(clip) }
 
     fun pages(notebookId: String) = db.pages().observeForNotebook(notebookId)
 
@@ -53,12 +58,17 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
     }
 
     suspend fun deleteNotebook(id: String) = editFiles {
+        val audio = db.objects().observeAudio(id).first()
         val obsolete = db.withTransaction {
             val references = db.strokes().referencesForNotebook(id)
             db.notebooks().delete(id)
             references
         }
         files.remove(obsolete)
+        audio.forEach { clip ->
+            val file = File(clip.filePath)
+            if (file.parentFile == audioDirectory) file.delete()
+        }
     }
 
     fun strokes(pageId: String): Flow<List<SampledStroke>> =
@@ -107,12 +117,16 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
         val shapesByPage = shapes.groupBy { it.shape.pageId }.filterKeys { db.pages().exists(it) }
         val itemsByPage = items.groupBy { it.item.pageId }.filterKeys { db.pages().exists(it) }
         if (changesByPage.isEmpty() && shapesByPage.isEmpty() && itemsByPage.isEmpty()) return@editFiles
+        val availableAudio = mutableMapOf<String, Boolean>()
         val additions = changesByPage.values.flatten().filterIsInstance<StrokeEdit.Save>().map { edit ->
             val stroke = edit.value.stroke
+            val audioId = stroke.audioClipId?.takeIf { id ->
+                availableAudio.getOrPut(id) { db.objects().hasAudio(id) }
+            }
             StrokeEntity(
                 stroke.id, stroke.pageId, stroke.tool, stroke.style.color, stroke.style.width,
                 stroke.style.opacity, files.write(edit.value.samples), stroke.bounds, stroke.createdAt,
-                stroke.audioClipId, stroke.audioOffsetMs,
+                audioId, stroke.audioOffsetMs.takeIf { audioId != null },
             )
         }
         val obsolete = db.withTransaction {

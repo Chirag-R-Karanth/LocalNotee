@@ -1,6 +1,8 @@
 package com.localnote.app.ui.editor
 
 import android.app.Application
+import android.os.SystemClock
+import com.localnote.app.audio.RecordingService
 import android.graphics.Bitmap
 import com.localnote.app.data.ItemEdit
 import com.localnote.app.data.PageItem
@@ -25,6 +27,7 @@ import com.localnote.app.domain.ShapeType
 import com.localnote.app.ink.ShapeOptions
 import com.localnote.app.ink.VectorShape
 import com.localnote.app.domain.Notebook
+import com.localnote.app.domain.SampledStroke
 import com.localnote.app.domain.InkTool
 import com.localnote.app.domain.StrokeStyle
 import com.localnote.app.ink.EraserMode
@@ -307,7 +310,17 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         if (current.page?.id != stroke.data.stroke.pageId) return current.strokes
         val targets = if (stroke.data.stroke.tool == InkTool.Highlighter) emptySet()
             else scratch.targets(stroke.data.samples, current.strokes.map(RenderedStroke::data))
-        return edit(if (targets.isEmpty()) current.strokes + stroke else current.strokes.filterNot { it.id in targets })
+        if (targets.isNotEmpty()) return edit(current.strokes.filterNot { it.id in targets })
+        val recording = RecordingService.recording.value?.takeIf { it.clip.notebookId == current.notebook?.id }
+        val saved = if (recording == null) stroke else stroke.copy(data = SampledStroke(
+            stroke.data.stroke.copy(
+                audioClipId = recording.clip.id,
+                audioOffsetMs = (SystemClock.elapsedRealtime() - recording.startedElapsed -
+                    (stroke.data.samples.lastOrNull()?.toLong() ?: 0L)).coerceAtLeast(0L),
+            ),
+            stroke.data.samples,
+        ))
+        return edit(current.strokes + saved)
     }
 
     fun scratch(path: List<InkPoint>, duration: Float): List<RenderedStroke>? {

@@ -69,8 +69,13 @@ Verification: The debug build, lint, 20 JVM tests, and Internet-permission check
 
 Known limitations: The outline reader handles common PDF outline structures. Physical camera capture remains unverified. The software emulator rejected the immediate canvas tap after picker dismissal. Center placement worked and the image rendered after restart.
 
+## Phase 6 · Audio
+
+- [x] Implement capture in a microphone foreground service and audio file attachment
+- [x] Link ink to a recording and add playback from a stroke with a moving highlight
+- [ ] Verify build, tests, launch, recording, and playback on Android
+
 ## Remaining phases
 
-- [ ] Phase 6 · Audio
 - [ ] Phase 7 · Study and backup
 - [ ] Phase 8 · Polish
