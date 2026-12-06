@@ -2,10 +2,19 @@ package com.localnote.app.ui.editor
 
 import android.app.Application
 import android.graphics.Bitmap
+import com.localnote.app.data.ItemEdit
+import com.localnote.app.data.PageItem
+import com.localnote.app.data.BookmarkEntity
+import com.localnote.app.data.StickyNoteEntity
+import com.localnote.app.data.TextBoxEntity
+import com.localnote.app.data.ImageObjectEntity
+import com.localnote.app.domain.TextStyle
+import com.localnote.app.ink.corners
 import android.net.Uri
 import com.localnote.app.data.PaperSize
 import com.localnote.app.domain.PageTemplate
 import com.localnote.app.pdf.exportNotebook
+import com.localnote.app.pdf.OutlineEntry
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -51,6 +60,11 @@ internal data class EditorState(
     val continuous: Boolean = false,
     val strokes: List<RenderedStroke> = emptyList(),
     val shapes: List<VectorShape> = emptyList(),
+    val items: List<PageItem> = emptyList(),
+    val images: Map<String, Bitmap> = emptyMap(),
+    val bookmarks: List<BookmarkEntity> = emptyList(),
+    val comments: List<StickyNoteEntity> = emptyList(),
+    val outline: List<OutlineEntry> = emptyList(),
     val shapeTool: ShapeType? = null,
     val shapeOptions: ShapeOptions = ShapeOptions(),
     val lasso: Boolean = false,
@@ -66,7 +80,8 @@ internal data class EditorState(
 ) {
     fun selectionBounds(): PageRect? = (
         strokes.filter { it.id in selection }.flatMap { it.data.samples.points() } +
-            shapes.filter { it.id in selection }.flatMap { it.points }
+            shapes.filter { it.id in selection }.flatMap { it.points } +
+            items.filter { it.id in selection }.flatMap { it.rect.corners() }
         ).envelope()
 }
 
@@ -76,14 +91,29 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
     private val undoHistory = ArrayDeque<Edit>()
     private val redoHistory = ArrayDeque<Edit>()
     private val scratch = ScratchDetector()
-    private var clipboard = Drawing(emptyList(), emptyList())
+    private var clipboard = Drawing(emptyList(), emptyList(), emptyList())
+    private var loadingOutline: Job? = null
+    private var loadingImages: Job? = null
     private var loading: Job? = null
     val state = mutableState.asStateFlow()
     val saveError = localNote.strokeAutosave.error
 
     fun open(notebook: Notebook) {
-        mutableState.update { it.copy(notebook = notebook, pages = emptyList(), continuous = false) }
+        loadingOutline?.cancel()
+        mutableState.update { it.copy(notebook = notebook, pages = emptyList(), continuous = false, outline = emptyList()) }
         loadPage(notebook)
+        notebook.sourcePdfUri?.let { source ->
+            loadingOutline = viewModelScope.launch {
+                try {
+                    val entries = localNote.pdfPages.outline(source)
+                    mutableState.update { it.copy(outline = entries) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w("LocalNote", "Couldn't read the PDF outline", error)
+                }
+            }
+        }
     }
 
     fun openPage(pageId: String) {
@@ -96,11 +126,12 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
 
     private fun loadPage(notebook: Notebook, pageId: String? = null) {
         loading?.cancel()
+        loadingImages?.cancel()
         undoHistory.clear()
         redoHistory.clear()
         mutableState.update {
             it.copy(
-                page = null, pdf = null, strokes = emptyList(), shapes = emptyList(), selection = emptySet(),
+                page = null, pdf = null, strokes = emptyList(), shapes = emptyList(), items = emptyList(), images = emptyMap(), selection = emptySet(),
                 canUndo = false, canRedo = false, loadFailed = false,
             )
         }
@@ -111,6 +142,10 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
                 val page = pages.firstOrNull { it.id == pageId } ?: pages.first()
                 val saved = localNote.repository.strokes(page.id).first()
                 val shapes = localNote.repository.shapes(page.id).first().map(VectorShape::from)
+                val items = localNote.repository.items(page.id).first()
+                val images = localNote.objectImages.load(items)
+                val bookmarks = localNote.repository.bookmarks(notebook.id).first()
+                val comments = localNote.repository.comments(notebook.id).first()
                 val strokes = withContext(Dispatchers.Default) { saved.map(BallpointInk::restore) }
                 val background = try {
                     pdf(page, notebook)
@@ -121,7 +156,10 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
                     mutableState.update { it.copy(pageMessage = "The source PDF is unavailable.") }
                     null
                 }
-                mutableState.update { it.copy(page = page, pages = pages, strokes = strokes, shapes = shapes, pdf = background) }
+                mutableState.update { it.copy(
+                    page = page, pages = pages, strokes = strokes, shapes = shapes, pdf = background,
+                    items = items, images = images, bookmarks = bookmarks, comments = comments,
+                ) }
                 for (neighbor in pages.subList((page.index - 1).coerceAtLeast(0), (page.index + 2).coerceAtMost(pages.size))) {
                     if (neighbor.id != page.id) {
                         try {
@@ -158,6 +196,8 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
             withContext(Dispatchers.Default) { localNote.repository.strokes(page.id).first().map(BallpointInk::restore) }
         val shapes = if (current.page?.id == page.id) current.shapes else
             localNote.repository.shapes(page.id).first().map(VectorShape::from)
+        val items = if (current.page?.id == page.id) current.items else localNote.repository.items(page.id).first()
+        val images = localNote.objectImages.load(items)
         return withContext(Dispatchers.Default) {
             val scale = maxSide / maxOf(page.width, page.height)
             Bitmap.createBitmap(
@@ -166,7 +206,7 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
                 Bitmap.Config.ARGB_8888,
             ).also { bitmap ->
                 val transform = android.graphics.Matrix().apply { setScale(scale, scale) }
-                com.localnote.app.ink.PagePainter().draw(android.graphics.Canvas(bitmap), page, pdf, strokes, shapes, transform)
+                com.localnote.app.ink.PagePainter().draw(android.graphics.Canvas(bitmap), page, pdf, strokes, shapes, transform, items, images)
             }
         }
     }
@@ -224,11 +264,12 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
     }
 
     fun export(destination: Uri) = pageAction("Couldn't export the PDF.") { notebook, _ ->
-        exportNotebook(localNote.contentResolver, localNote.repository, localNote.pdfPages, notebook, destination)
+        exportNotebook(localNote.contentResolver, localNote.repository, localNote.pdfPages, localNote.objectImages, notebook, destination)
         mutableState.update { it.copy(pageMessage = "PDF exported.") }
     }
 
     fun toggleContinuous() = mutableState.update { it.copy(continuous = !it.continuous) }
+    fun showPageMessage(message: String) = mutableState.update { it.copy(pageMessage = message) }
     fun clearPageMessage() = mutableState.update { it.copy(pageMessage = null) }
 
     private fun pageAction(message: String, action: suspend (Notebook, PageEntity) -> Unit) {
@@ -255,6 +296,7 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
 
     fun close() {
         if (mutableState.value.pageBusy) return
+        loadingOutline?.cancel()
         loading?.cancel()
         localNote.strokeAutosave.flush()
         mutableState.update { it.copy(notebook = null) }
@@ -293,10 +335,14 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         return shapes
     }
 
-    private fun edit(next: List<RenderedStroke>, shapes: List<VectorShape> = mutableState.value.shapes): List<RenderedStroke> {
+    private fun edit(
+        next: List<RenderedStroke>,
+        shapes: List<VectorShape> = mutableState.value.shapes,
+        items: List<PageItem> = mutableState.value.items,
+    ): List<RenderedStroke> {
         val current = mutableState.value
-        val before = Drawing(current.strokes, current.shapes)
-        val after = Drawing(next, shapes)
+        val before = Drawing(current.strokes, current.shapes, current.items)
+        val after = Drawing(next, shapes, items)
         if (before == after) return current.strokes
         undoHistory.addLast(Edit(before, after))
         redoHistory.clear()
@@ -333,12 +379,23 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         for ((id, shape) in newShapes) {
             if (oldShapes[id] != shape) localNote.strokeAutosave.enqueue(ShapeEdit.Save(shape.entity()))
         }
+        val oldItems = before.items.associateBy(PageItem::id)
+        val newItems = after.items.associateBy(PageItem::id)
+        for ((id, item) in oldItems) if (id !in newItems) localNote.strokeAutosave.enqueue(ItemEdit(item, remove = true))
+        for ((id, item) in newItems) if (oldItems[id] != item) localNote.strokeAutosave.enqueue(ItemEdit(item))
         mutableState.update {
             it.copy(
-                strokes = after.strokes, shapes = after.shapes,
-                selection = it.selection.filterTo(mutableSetOf()) { id -> id in next || id in newShapes },
+                strokes = after.strokes, shapes = after.shapes, items = after.items,
+                selection = it.selection.filterTo(mutableSetOf()) { id -> id in next || id in newShapes || id in newItems },
                 canUndo = undoHistory.isNotEmpty(), canRedo = redoHistory.isNotEmpty(),
             )
+        }
+        if (before.items != after.items) {
+            loadingImages?.cancel()
+            loadingImages = viewModelScope.launch {
+                val images = localNote.objectImages.load(after.items)
+                mutableState.update { it.copy(images = images) }
+            }
         }
     }
 
@@ -360,7 +417,8 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         val shapes = current.shapes.filter {
             geometry.includes(if (it.closed) it.points + it.points.first() else it.points)
         }.map(VectorShape::id)
-        current.copy(selection = (strokes + shapes).toSet())
+        val items = current.items.filter { geometry.includes(it.rect.corners()) }.map(PageItem::id)
+        current.copy(selection = (strokes + shapes + items).toSet())
     }
 
     fun moveSelection(dx: Float, dy: Float) = transformSelection { InkPoint(it.x + dx, it.y + dy) }
@@ -376,12 +434,12 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         val bounds = mutableState.value.selectionBounds() ?: return
         val x = (bounds.right + bounds.left) / 2
         val y = (bounds.bottom + bounds.top) / 2
-        transformSelection { InkPoint(x - (it.y - y), y + (it.x - x)) }
+        transformSelection(rotation = 90f) { InkPoint(x - (it.y - y), y + (it.x - x)) }
     }
 
     fun recolorSelection() = transformSelection(color = mutableState.value.presets.getValue(mutableState.value.tool).color) { it }
 
-    private fun transformSelection(color: Int? = null, scale: Float = 1f, move: (InkPoint) -> InkPoint) {
+    private fun transformSelection(color: Int? = null, scale: Float = 1f, rotation: Float = 0f, move: (InkPoint) -> InkPoint) {
         val current = mutableState.value
         edit(
             current.strokes.map { stroke ->
@@ -395,12 +453,19 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
                     style = shape.style.copy(color = color ?: shape.style.color, width = (shape.style.width * scale).coerceIn(.5f, 128f)),
                 )
             },
+            current.items.map { item ->
+                if (item.id !in current.selection) item else item.transform(color = color, scale = scale, rotation = rotation, move = move)
+            },
         )
     }
 
     fun deleteSelection() {
         val current = mutableState.value
-        edit(current.strokes.filterNot { it.id in current.selection }, current.shapes.filterNot { it.id in current.selection })
+        edit(
+            current.strokes.filterNot { it.id in current.selection },
+            current.shapes.filterNot { it.id in current.selection },
+            current.items.filterNot { it.id in current.selection },
+        )
     }
 
     fun copySelection() { clipboard = selectedDrawing() }
@@ -409,13 +474,17 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
 
     private fun selectedDrawing(): Drawing {
         val current = mutableState.value
-        return Drawing(current.strokes.filter { it.id in current.selection }, current.shapes.filter { it.id in current.selection })
+        return Drawing(
+            current.strokes.filter { it.id in current.selection },
+            current.shapes.filter { it.id in current.selection },
+            current.items.filter { it.id in current.selection },
+        )
     }
 
     private fun insertCopy(source: Drawing) {
         val current = mutableState.value
         val page = current.page?.id ?: return
-        if (source.strokes.isEmpty() && source.shapes.isEmpty()) return
+        if (source.strokes.isEmpty() && source.shapes.isEmpty() && source.items.isEmpty()) return
         val offset: (InkPoint) -> InkPoint = { InkPoint(it.x + 12, it.y + 12) }
         val strokes = source.strokes.map {
             BallpointInk.restore(it.data.transform(id = UUID.randomUUID().toString(), page = page, move = offset))
@@ -423,8 +492,76 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         val shapes = source.shapes.map {
             it.copy(id = UUID.randomUUID().toString(), pageId = page, points = it.points.map(offset))
         }
-        edit(current.strokes + strokes, current.shapes + shapes)
-        mutableState.update { it.copy(selection = (strokes.map(RenderedStroke::id) + shapes.map(VectorShape::id)).toSet()) }
+        val items = source.items.map { it.transform(id = UUID.randomUUID().toString(), page = page, move = offset) }
+        edit(current.strokes + strokes, current.shapes + shapes, current.items + items)
+        mutableState.update {
+            it.copy(selection = (strokes.map(RenderedStroke::id) + shapes.map(VectorShape::id) + items.map(PageItem::id)).toSet())
+        }
+    }
+
+    fun saveItem(item: PageItem) {
+        val current = mutableState.value
+        if (current.page?.id != item.pageId) return
+        val items = if (current.items.any { it.id == item.id }) {
+            current.items.map { if (it.id == item.id) item else it }
+        } else current.items + item
+        edit(current.strokes, current.shapes, items)
+    }
+
+    fun addSticky(point: InkPoint, text: String, color: Int) {
+        val page = mutableState.value.page ?: return
+        val rect = placement(page, point, 172f, 112f)
+        saveItem(PageItem.Sticky(StickyNoteEntity(UUID.randomUUID().toString(), page.id, rect.left, rect.top, text, color, false)))
+    }
+
+    fun addText(point: InkPoint, text: String) {
+        val page = mutableState.value.page ?: return
+        val rect = placement(page, point, 180f, 90f)
+        saveItem(PageItem.Text(TextBoxEntity(UUID.randomUUID().toString(), page.id, rect, text, TextStyle(0xff202238.toInt(), 16f))))
+    }
+
+    fun addImage(point: InkPoint, uri: Uri, pageId: String) {
+        val page = mutableState.value.page?.takeIf { it.id == pageId } ?: return
+        val candidate = PageItem.Image(ImageObjectEntity(
+            UUID.randomUUID().toString(), page.id, placement(page, point, 180f, 140f), uri.toString(), 0f,
+        ))
+        viewModelScope.launch {
+            val bitmap = localNote.objectImages.load(listOf(candidate))[uri.toString()]
+            if (bitmap == null) {
+                showPageMessage("Couldn't open the image.")
+                return@launch
+            }
+            val factor = 180f / maxOf(bitmap.width, bitmap.height)
+            val rect = placement(page, point, bitmap.width * factor, bitmap.height * factor)
+            saveItem(PageItem.Image(candidate.row.copy(rect = rect)))
+        }
+    }
+
+    private fun placement(page: PageEntity, point: InkPoint, width: Float, height: Float): PageRect {
+        val w = minOf(width.coerceAtLeast(10f), page.width)
+        val h = minOf(height.coerceAtLeast(10f), page.height)
+        val x = point.x.coerceIn(0f, page.width - w)
+        val y = point.y.coerceIn(0f, page.height - h)
+        return PageRect(x, y, x + w, y + h)
+    }
+
+    fun selectItem(id: String) = mutableState.update { it.copy(selection = setOf(id)) }
+
+    fun clearSelection() = mutableState.update { it.copy(selection = emptySet()) }
+
+    fun toggleBookmark() = pageAction("Couldn't update bookmark.") { notebook, page ->
+        localNote.repository.toggleBookmark(notebook.id, page.id, "Page ${page.index + 1}")
+        val bookmarks = localNote.repository.bookmarks(notebook.id).first()
+        mutableState.update { it.copy(bookmarks = bookmarks) }
+    }
+
+    fun refreshComments() {
+        val notebook = mutableState.value.notebook ?: return
+        viewModelScope.launch {
+            localNote.strokeAutosave.awaitFlushed()
+            val comments = localNote.repository.comments(notebook.id).first()
+            mutableState.update { it.copy(comments = comments) }
+        }
     }
 
     fun setStyle(style: StrokeStyle) = mutableState.update {
@@ -437,6 +574,6 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
 
     fun retrySave() = localNote.strokeAutosave.flush()
 
-    private data class Drawing(val strokes: List<RenderedStroke>, val shapes: List<VectorShape>)
+    private data class Drawing(val strokes: List<RenderedStroke>, val shapes: List<VectorShape>, val items: List<PageItem>)
     private data class Edit(val before: Drawing, val after: Drawing)
 }

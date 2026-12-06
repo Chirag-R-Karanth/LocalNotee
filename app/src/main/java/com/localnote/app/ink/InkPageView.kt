@@ -21,6 +21,7 @@ import kotlin.math.hypot
 internal class InkPageView(
     context: Context,
     private var page: PageEntity,
+    private val onObjectTap: (InkPoint) -> Unit,
     private val onGrow: (String, Float) -> Unit,
     private val onScratch: (List<InkPoint>, Float) -> List<RenderedStroke>?,
     private val onErase: (List<InkPoint>, EraserMode) -> List<RenderedStroke>,
@@ -65,6 +66,8 @@ internal class InkPageView(
             field = value
             updateSpecialSurface()
         }
+    var objectInput = false
+    private var activeObject = false
     var historyGestures = true
     private var activeShapeTool: ShapeType? = null
     private var lastScratchCheck = 0L
@@ -113,7 +116,13 @@ internal class InkPageView(
         }
     }
 
-    fun show(strokes: List<RenderedStroke>, shapes: List<VectorShape>, selection: PageRect?, pdf: android.graphics.Bitmap?) {
+    fun show(
+        strokes: List<RenderedStroke>, shapes: List<VectorShape>, selection: PageRect?,
+        pdf: android.graphics.Bitmap?, items: List<com.localnote.app.data.PageItem>,
+        images: Map<String, android.graphics.Bitmap>,
+    ) {
+        dry.items = items
+        dry.images = images
         dry.pdf = pdf
         selectionBounds = selection
         dry.shapes = shapes
@@ -240,13 +249,14 @@ internal class InkPageView(
         requestUnbufferedDispatch(event)
         gestureStart = event.eventTime
         lastScratchCheck = event.eventTime
-        eraseGesture = eraser
-        activeShapeTool = shapeTool
-        activeLasso = lasso
-        activeSpecial = BallpointInk.isSpecial(tool) && eraser == null && shapeTool == null && !lasso
+        activeObject = objectInput
+        eraseGesture = eraser.takeUnless { activeObject }
+        activeShapeTool = shapeTool.takeUnless { activeObject }
+        activeLasso = lasso && !activeObject
+        activeSpecial = BallpointInk.isSpecial(tool) && eraser == null && shapeTool == null && !lasso && !activeObject
         collectPath(event, index)
         shapeOrigin = erasePoints.first()
-        moveSelection = activeLasso && selectionBounds?.let { bounds ->
+        moveSelection = (activeLasso || activeObject) && selectionBounds?.let { bounds ->
             val point = erasePoints.first()
             point.x in (bounds.left - 5)..(bounds.right + 5) &&
                 point.y in (bounds.top - 5)..(bounds.bottom + 5)
@@ -257,7 +267,7 @@ internal class InkPageView(
             previewSpecial()
             holdAnchor = erasePoints.first()
             postDelayed(hold, 500)
-        } else if (eraseGesture == null && activeShapeTool == null && !activeLasso) {
+        } else if (eraseGesture == null && activeShapeTool == null && !activeLasso && !activeObject) {
             val strokeId = live.startStroke(event, id, BallpointInk.brush(tool, style), viewToPage)
             activeStroke = strokeId
             activeBrushes[strokeId] = tool to style
@@ -383,7 +393,9 @@ internal class InkPageView(
         val d = erasePoints.last() - erasePoints.first()
         when {
             mode != null -> dry.update(onErase(erasePoints.toList(), mode))
-            activeLasso && moveSelection -> if (d.length() > 0f) onMove(d.x, d.y)
+            (activeLasso || activeObject) && moveSelection && d.length() > 4f -> onMove(d.x, d.y)
+            activeObject && d.length() <= 8f -> onObjectTap(erasePoints.last())
+            activeObject -> Unit
             activeLasso -> onSelect(erasePoints.toList())
             shape != null -> dry.shapes = onShape(shape.copy(id = java.util.UUID.randomUUID().toString()))
             activeSpecial -> dry.update(onStroke(BallpointInk.captureSpecial(page.id, tool, style, specialSamples.toFloatArray())))
@@ -398,6 +410,7 @@ internal class InkPageView(
         eraseGesture = null
         activeShapeTool = null
         activeLasso = false
+        activeObject = false
         snapped = null
         holdAnchor = null
         shapeOrigin = null
@@ -438,7 +451,7 @@ internal class InkPageView(
     }
 
     private fun eligibleFinger(event: MotionEvent, index: Int) =
-        !stylusHover && fingerDraw && event.getToolType(index) == MotionEvent.TOOL_TYPE_FINGER
+        !stylusHover && (fingerDraw || objectInput || lasso) && event.getToolType(index) == MotionEvent.TOOL_TYPE_FINGER
 
     private fun MotionEvent.isStylus(index: Int): Boolean =
         getToolType(index) == MotionEvent.TOOL_TYPE_STYLUS || getToolType(index) == MotionEvent.TOOL_TYPE_ERASER

@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import com.localnote.app.pdf.PdfPages
+import com.localnote.app.ink.ObjectImages
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.localnote.app.data.LocalNoteDatabase
 import com.localnote.app.data.LocalNoteRepository
@@ -18,12 +19,19 @@ class LocalNoteApplication : Application() {
 
     internal val pdfPages by lazy { PdfPages(contentResolver) }
 
+    internal val objectImages by lazy { ObjectImages(contentResolver) }
+
     val repository by lazy {
         val db = Room.databaseBuilder(this, LocalNoteDatabase::class.java, "localnote.db")
             .addMigrations(object : Migration(1, 2) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE pages ADD COLUMN pdfSourceUri TEXT")
                     db.execSQL("ALTER TABLE pages ADD COLUMN extendable INTEGER NOT NULL DEFAULT 0")
+                }
+            })
+            .addMigrations(object : Migration(2, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE text_boxes ADD COLUMN style_rotation REAL NOT NULL DEFAULT 0")
                 }
             })
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)

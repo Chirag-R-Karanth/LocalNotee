@@ -1,6 +1,20 @@
 package com.localnote.app.ui.editor
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
+import com.localnote.app.data.PageItem
+import com.localnote.app.ink.InkPoint
+import java.io.File
+import java.util.UUID
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +59,71 @@ internal fun EditorScreen(
     export: (String) -> Unit,
 ) {
     val notebook = state.notebook ?: return
+    val context = LocalContext.current
+    var itemMode by remember(notebook.id) { mutableStateOf<ItemMode?>(null) }
+    var textDraft by remember { mutableStateOf<TextDraft?>(null) }
+    var imageAnchor by remember { mutableStateOf<Pair<InkPoint, String>?>(null) }
+    var photo by remember { mutableStateOf<Pair<File, Uri>?>(null) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val anchor = imageAnchor
+        imageAnchor = null
+        if (uri != null && anchor != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                editor.addImage(anchor.first, uri, anchor.second)
+            } catch (_: Exception) {
+                editor.showPageMessage("Couldn't keep access to the image.")
+            }
+        }
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { accepted ->
+        val anchor = imageAnchor
+        val capture = photo
+        imageAnchor = null
+        photo = null
+        if (accepted && anchor != null && capture != null) editor.addImage(anchor.first, capture.second, anchor.second)
+        else capture?.first?.delete()
+    }
+    val tapObject by rememberUpdatedState<(InkPoint) -> Unit>({ point ->
+        val page = state.page
+        if (page != null) when (itemMode) {
+            ItemMode.Sticky, ItemMode.Text -> {
+                textDraft = TextDraft(point, null, itemMode == ItemMode.Sticky)
+                itemMode = null
+            }
+            ItemMode.Files -> {
+                imageAnchor = point to page.id
+                itemMode = null
+                imagePicker.launch(arrayOf("image/*"))
+            }
+            ItemMode.Camera -> {
+                itemMode = null
+                try {
+                    val directory = File(context.filesDir, "photos").apply { mkdirs() }
+                    val file = File(directory, "${UUID.randomUUID()}.jpg")
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+                    imageAnchor = point to page.id
+                    photo = file to uri
+                    camera.launch(uri)
+                } catch (_: Exception) {
+                    photo?.first?.delete()
+                    photo = null
+                    imageAnchor = null
+                    editor.showPageMessage("Couldn't open the camera.")
+                }
+            }
+            ItemMode.Select -> {
+                val item = state.items.lastOrNull {
+                    val rect = it.rect
+                    point.x in rect.left..rect.right && point.y in rect.top..rect.bottom
+                }
+                if (item == null) editor.clearSelection() else editor.selectItem(item.id)
+            }
+            null -> Unit
+        }
+    })
     BackHandler(onBack = editor::close)
+    textDraft?.let { ObjectTextDialog(it, editor) { textDraft = null } }
     val messages = remember { SnackbarHostState() }
     LaunchedEffect(state.pageMessage) {
         state.pageMessage?.let {
@@ -86,7 +164,12 @@ internal fun EditorScreen(
                 )
             }
             PageControls(state, editor, notebooks) { export("${notebook.title} - annotated.pdf") }
-            if (!state.continuous) InkToolbar(state, editor)
+            if (!state.continuous) {
+                ObjectTools(state, editor, itemMode, { itemMode = it }) { item ->
+                    textDraft = TextDraft(null, item, item is PageItem.Sticky)
+                }
+                if (itemMode == null) InkToolbar(state, editor)
+            }
             if (saveFailed) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -104,11 +187,12 @@ internal fun EditorScreen(
                     AndroidView(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         factory = { context ->
-                            InkPageView(context, page, editor::growPage, editor::scratch, editor::erase, editor::add, editor::lasso,
+                            InkPageView(context, page, { tapObject(it) }, editor::growPage, editor::scratch, editor::erase, editor::add, editor::lasso,
                                 editor::moveSelection, { if (it == 2) editor.undo() else editor.redo() }, editor::add)
                         },
                         update = { canvas ->
                             canvas.updatePaper(page)
+                            canvas.objectInput = itemMode != null
                             canvas.fingerDraw = state.fingerDraw
                             canvas.tool = state.tool
                             canvas.style = state.presets.getValue(state.tool)
@@ -117,7 +201,7 @@ internal fun EditorScreen(
                             canvas.shapeOptions = state.shapeOptions
                             canvas.lasso = state.lasso
                             canvas.historyGestures = state.historyGestures
-                            canvas.show(state.strokes, state.shapes, state.selectionBounds(), state.pdf)
+                            canvas.show(state.strokes, state.shapes, state.selectionBounds(), state.pdf, state.items, state.images)
                         },
                     )
                 }

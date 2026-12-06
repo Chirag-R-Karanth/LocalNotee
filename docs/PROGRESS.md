@@ -58,9 +58,15 @@ Verification: Debug build, lint, 18 JVM tests, and the Internet-permission check
 
 Known limitation: Continuous mode browses rendered pages. Tap a page to open its editable canvas. Export rasterizes imported PDF backgrounds.
 
+## Phase 5 · Page objects
+
+- [x] Implement sticky notes, text boxes, and images with durable storage
+- [x] Implement comments, bookmarks, and PDF outline navigation
+- [x] Integrate editable objects into selection and undo history
+- [ ] Verify build, tests, launch, and object workflow on Android
+
 ## Remaining phases
 
-- [ ] Phase 5 · Page objects
 - [ ] Phase 6 · Audio
 - [ ] Phase 7 · Study and backup
 - [ ] Phase 8 · Polish

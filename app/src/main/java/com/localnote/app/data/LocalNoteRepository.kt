@@ -13,6 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -81,11 +83,30 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
 
     internal fun shapes(pageId: String) = db.objects().observeShapes(pageId)
 
-    internal suspend fun saveDrawing(edits: List<StrokeEdit>, shapes: List<ShapeEdit>) = editFiles {
+    internal fun items(page: String): Flow<List<PageItem>> = db.objects().run {
+        combine(observeStickies(page), observeTextBoxes(page), observeImages(page)) { stickies, texts, images ->
+            stickies.map(PageItem::Sticky) + texts.map(PageItem::Text) + images.map(PageItem::Image)
+        }
+    }
+
+    internal fun bookmarks(notebookId: String) = db.objects().observeBookmarks(notebookId)
+    internal fun comments(notebookId: String) = db.objects().observeComments(notebookId)
+
+    internal suspend fun toggleBookmark(notebookId: String, pageId: String, title: String) = editFiles {
+        db.withTransaction {
+            if (!db.pages().exists(pageId)) return@withTransaction
+            val old = db.objects().observeBookmarks(notebookId).first().firstOrNull { it.pageId == pageId }
+            if (old == null) db.objects().save(BookmarkEntity(UUID.randomUUID().toString(), notebookId, pageId, title))
+            else db.objects().delete(old)
+        }
+    }
+
+    internal suspend fun saveDrawing(edits: List<StrokeEdit>, shapes: List<ShapeEdit>, items: List<ItemEdit>) = editFiles {
         // A notebook can be deleted while its editor still has a flush queued.
         val changesByPage = edits.groupBy(StrokeEdit::pageId).filterKeys { db.pages().exists(it) }
         val shapesByPage = shapes.groupBy { it.shape.pageId }.filterKeys { db.pages().exists(it) }
-        if (changesByPage.isEmpty() && shapesByPage.isEmpty()) return@editFiles
+        val itemsByPage = items.groupBy { it.item.pageId }.filterKeys { db.pages().exists(it) }
+        if (changesByPage.isEmpty() && shapesByPage.isEmpty() && itemsByPage.isEmpty()) return@editFiles
         val additions = changesByPage.values.flatten().filterIsInstance<StrokeEdit.Save>().map { edit ->
             val stroke = edit.value.stroke
             StrokeEntity(
@@ -111,9 +132,21 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
                 }
                 db.notebooks().touchByPage(page, now)
             }
+            for ((page, changes) in itemsByPage) {
+                for (edit in changes) db.objects().applyItem(edit)
+                db.notebooks().touchByPage(page, now)
+            }
             references
         }
         files.remove(obsolete)
+    }
+
+    private suspend fun ObjectsDao.applyItem(edit: ItemEdit) {
+        when (val item = edit.item) {
+            is PageItem.Sticky -> if (edit.remove) delete(item.row) else save(item.row)
+            is PageItem.Text -> if (edit.remove) delete(item.row) else save(item.row)
+            is PageItem.Image -> if (edit.remove) delete(item.row) else save(item.row)
+        }
     }
 
     private suspend fun <T> editFiles(action: suspend () -> T): T = withContext(Dispatchers.IO) {

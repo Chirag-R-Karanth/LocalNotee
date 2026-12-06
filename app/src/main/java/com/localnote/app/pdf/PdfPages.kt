@@ -31,6 +31,11 @@ internal class PdfPages(private val resolver: ContentResolver) {
         name.removeSuffix(".pdf") to dimensions
     }
 
+    suspend fun outline(uri: String): List<OutlineEntry> = withContext(Dispatchers.IO) {
+        resolver.openInputStream(Uri.parse(uri))?.use { PdfOutline.read(it.boundedBytes(16 * 1024 * 1024)) }
+            ?: emptyList()
+    }
+
     suspend fun bitmap(uri: String, index: Int, maxSide: Int = 1800): Bitmap = withContext(Dispatchers.IO) {
         lock.withLock {
             val key = Key(uri, index, maxSide)

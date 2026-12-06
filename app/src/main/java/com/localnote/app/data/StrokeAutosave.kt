@@ -21,6 +21,7 @@ class StrokeAutosave(
 ) {
     private val pending = LinkedHashMap<String, StrokeEdit>()
     private val pendingShapes = LinkedHashMap<String, ShapeEdit>()
+    private val pendingItems = LinkedHashMap<String, ItemEdit>()
     private val writeLock = Mutex()
     private var timer: Job? = null
     private val failure = MutableStateFlow<Throwable?>(null)
@@ -38,6 +39,11 @@ class StrokeAutosave(
 
     internal fun enqueue(edit: ShapeEdit) {
         pendingShapes[edit.shape.id] = edit
+        schedule()
+    }
+
+    internal fun enqueue(edit: ItemEdit) {
+        pendingItems[edit.item.id] = edit
         schedule()
     }
 
@@ -60,11 +66,15 @@ class StrokeAutosave(
     suspend fun awaitFlushed() = persist()
 
     private suspend fun persist() = writeLock.withLock {
-        if (pending.isEmpty() && pendingShapes.isEmpty()) return@withLock
+        if (pending.isEmpty() && pendingShapes.isEmpty() && pendingItems.isEmpty()) return@withLock
         val shapes = pendingShapes.values.toList()
+        val items = pendingItems.values.toList()
         val batch = pending.values.toList()
         try {
-            repository.saveDrawing(batch, shapes)
+            repository.saveDrawing(batch, shapes, items)
+            items.forEach { edit ->
+                if (pendingItems[edit.item.id] === edit) pendingItems.remove(edit.item.id)
+            }
             shapes.forEach { edit ->
                 if (pendingShapes[edit.shape.id] === edit) pendingShapes.remove(edit.shape.id)
             }

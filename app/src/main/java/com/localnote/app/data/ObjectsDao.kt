@@ -23,6 +23,9 @@ interface ObjectsDao {
     @Query("SELECT * FROM bookmarks WHERE notebookId = :notebookId ORDER BY rowid")
     fun observeBookmarks(notebookId: String): Flow<List<BookmarkEntity>>
 
+    @Query("SELECT stickies.* FROM stickies JOIN pages ON pages.id = stickies.pageId WHERE pages.notebookId = :notebookId ORDER BY pages.`index`, stickies.rowid")
+    fun observeComments(notebookId: String): Flow<List<StickyNoteEntity>>
+
     @Query("SELECT * FROM audio_clips WHERE notebookId = :notebookId ORDER BY startedAt, id")
     fun observeAudio(notebookId: String): Flow<List<AudioClipEntity>>
 

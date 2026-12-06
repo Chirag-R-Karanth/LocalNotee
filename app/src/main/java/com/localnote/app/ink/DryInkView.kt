@@ -24,6 +24,8 @@ internal class DryInkView(context: Context, var page: PageEntity) : View(context
     }
     private val overlay = Path()
     var pdf: Bitmap? = null
+    var items = emptyList<com.localnote.app.data.PageItem>()
+    var images = emptyMap<String, Bitmap>()
     var liveSpecial: FloatArray? = null
     var liveTool = InkTool.Pencil
     var liveStyle = BallpointInk.preset(liveTool)
@@ -51,7 +53,7 @@ internal class DryInkView(context: Context, var page: PageEntity) : View(context
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(0xffeae8ef.toInt())
-        pagePainter.draw(canvas, page, pdf, strokes, shapes, transform)
+        pagePainter.draw(canvas, page, pdf, strokes, shapes, transform, items, images)
         val saved = canvas.save()
         canvas.concat(transform)
         canvas.clipRect(0f, 0f, page.width, page.height)

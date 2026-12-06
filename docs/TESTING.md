@@ -110,3 +110,11 @@ Then edit the task file to remove the cause and retry.
 - [x] Import a two-page PDF using the Android picker and confirm the original page artwork appears.
 - [x] Draw on the PDF. Insert, duplicate, reorder, and delete a blank page.
 - [x] Export a flattened copy through the picker. Verify the page count and confirm the source file is byte-for-byte unchanged.
+
+## Pivot Phase 5 checklist
+
+- [ ] Add a sticky note and text box on a notebook page.
+- [ ] Bookmark the page, open the comments and bookmarks panels, and collapse a sticky note.
+- [ ] Insert an image through the Android file picker and verify it appears.
+- [ ] Restart the app and confirm the image, comment, and bookmark reopen.
+- [ ] Take a photo on a physical Android device and verify the saved photo reopens.

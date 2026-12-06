@@ -88,3 +88,10 @@ Every row is final. The agent must not reopen any of them. A human changes a row
 - Use native PdfDocument for flattened export through the Storage Access Framework. Rasterize imported PDF backgrounds and draw current annotations over them. The suggested export filename ends in “- annotated.pdf”.
 - Extend infinite paper in page-sized increments as the user pans to the bottom. Export extended pages as consecutive PDF sheets.
 - Use editable single-page view and a continuous page browser that opens the tapped page for editing.
+
+## Pivot page objects
+
+- Persist sticky notes, text boxes, and images in the same Room transaction as stroke and shape edits. Add text rotation in schema version 3. The drawing command history includes object edits.
+- Place objects by tapping the page. Selection supports drag, discrete resize and rotation controls for text and images, and lasso operations. Comments and bookmarks jump to the associated page.
+- Keep read access to an image chosen through the Android picker. Capture camera images into app-private storage through FileProvider. Draw objects into the flattened export.
+- Parse PDF outlines locally with bounded memory. Recognize page destinations and standard uncompressed or Flate-compressed object streams. The panel is available when the parser resolves outline entries.

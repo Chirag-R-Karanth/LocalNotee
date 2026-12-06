@@ -10,4 +10,4 @@ enum class ShapeType { Line, Arrow, Rectangle, RoundedRectangle, Ellipse, Triang
 
 data class StrokeStyle(val color: Int, val width: Float, val opacity: Float)
 
-data class TextStyle(val color: Int, val size: Float)
+data class TextStyle(val color: Int, val size: Float, @androidx.room.ColumnInfo(defaultValue = "0") val rotation: Float = 0f)

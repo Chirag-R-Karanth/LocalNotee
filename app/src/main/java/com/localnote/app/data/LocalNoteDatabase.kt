@@ -9,7 +9,7 @@ import androidx.room.RoomDatabase
         StickyNoteEntity::class, TextBoxEntity::class, ImageObjectEntity::class,
         BookmarkEntity::class, AudioClipEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class LocalNoteDatabase : RoomDatabase() {

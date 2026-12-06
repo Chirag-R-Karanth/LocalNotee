@@ -10,12 +10,14 @@ import kotlin.math.ceil
 import android.os.Build
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.localnote.app.data.PageEntity
+import com.localnote.app.data.PageItem
 import com.localnote.app.domain.InkTool
 import com.localnote.app.domain.PageTemplate
 
 internal class PagePainter {
     private val renderer = CanvasStrokeRenderer.create()
     private val special = SpecialPenPainter()
+    private val itemPainter = PageItemPainter()
     private val shapePainter = ShapePainter()
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val paperPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -37,6 +39,8 @@ internal class PagePainter {
         strokes: List<RenderedStroke>,
         shapes: List<VectorShape>,
         transform: Matrix,
+        items: List<PageItem> = emptyList(),
+        images: Map<String, Bitmap> = emptyMap(),
     ) {
         pageBounds.set(0f, 0f, page.width, page.height)
         val checkpoint = canvas.save()
@@ -48,6 +52,7 @@ internal class PagePainter {
         for (stroke in strokes) if (stroke.data.stroke.tool == InkTool.Highlighter) drawStroke(canvas, stroke, transform)
         for (stroke in strokes) if (stroke.data.stroke.tool != InkTool.Highlighter) drawStroke(canvas, stroke, transform)
         shapes.forEach { shapePainter.draw(canvas, it) }
+        items.forEach { itemPainter.draw(canvas, it, images) }
         canvas.restoreToCount(checkpoint)
     }
 

@@ -8,6 +8,7 @@ import com.localnote.app.data.LocalNoteRepository
 import com.localnote.app.domain.Notebook
 import com.localnote.app.ink.BallpointInk
 import com.localnote.app.ink.PagePainter
+import com.localnote.app.ink.ObjectImages
 import com.localnote.app.ink.VectorShape
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ internal suspend fun exportNotebook(
     resolver: ContentResolver,
     repository: LocalNoteRepository,
     pdfPages: PdfPages,
+    objectImages: ObjectImages,
     notebook: Notebook,
     destination: Uri,
 ) = withContext(Dispatchers.IO) {
@@ -36,6 +38,8 @@ internal suspend fun exportNotebook(
             } else null
             val strokes = repository.strokes(page.id).first().map(BallpointInk::restore)
             val shapes = repository.shapes(page.id).first().map(VectorShape::from)
+            val items = repository.items(page.id).first()
+            val images = objectImages.load(items)
             val slice = if (page.extendable) 842f else page.height
             var top = 0f
             while (top < page.height) {
@@ -47,7 +51,7 @@ internal suspend fun exportNotebook(
                 val output = document.startPage(info)
                 try {
                     transform.setTranslate(0f, -top)
-                    painter.draw(output.canvas, page, background, strokes, shapes, transform)
+                    painter.draw(output.canvas, page, background, strokes, shapes, transform, items, images)
                 } finally {
                     document.finishPage(output)
                 }
