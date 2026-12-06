@@ -7,4 +7,7 @@ data class Notebook(
     val updatedAt: Long,
     val sourcePdfUri: String?,
     val coverColor: Int,
+    val folder: String = "",
+    val favorite: Boolean = false,
+    val lastOpenedAt: Long = 0L,
 )

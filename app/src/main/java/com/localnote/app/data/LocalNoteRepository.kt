@@ -63,6 +63,12 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
         return id
     }
 
+    suspend fun moveNotebook(id: String, folder: String) = db.notebooks().move(id, folder.trim().take(80))
+
+    suspend fun favoriteNotebook(id: String) = db.notebooks().favorite(id)
+
+    suspend fun markOpened(id: String) = db.notebooks().markOpened(id, System.currentTimeMillis())
+
     suspend fun renameNotebook(id: String, title: String) {
         db.notebooks().rename(id, validatedTitle(title), System.currentTimeMillis())
     }

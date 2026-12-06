@@ -5,6 +5,8 @@ import android.graphics.Matrix
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import com.localnote.app.data.LocalNoteRepository
+import com.localnote.app.data.PageItem
+import java.io.File
 import com.localnote.app.domain.Notebook
 import com.localnote.app.ink.BallpointInk
 import com.localnote.app.ink.PagePainter
@@ -23,12 +25,15 @@ internal suspend fun exportNotebook(
     objectImages: ObjectImages,
     notebook: Notebook,
     destination: Uri,
+    cacheDirectory: File,
+    stickyAnnotations: Boolean,
 ) = withContext(Dispatchers.IO) {
     val pages = repository.pages(notebook.id).first()
     val painter = PagePainter()
     val transform = Matrix()
     require(pages.isNotEmpty())
     val document = PdfDocument()
+    val comments = mutableListOf<List<PdfComment>>()
     try {
         var outputIndex = 0
         for (page in pages) {
@@ -40,6 +45,8 @@ internal suspend fun exportNotebook(
             val shapes = repository.shapes(page.id).first().map(VectorShape::from)
             val items = repository.items(page.id).first()
             val images = objectImages.load(items)
+            val printable = if (stickyAnnotations) items.filterNot { it is PageItem.Sticky } else items
+            val stickyNotes = if (stickyAnnotations) items.filterIsInstance<PageItem.Sticky>() else emptyList()
             val slice = if (page.extendable) 842f else page.height
             var top = 0f
             while (top < page.height) {
@@ -51,15 +58,31 @@ internal suspend fun exportNotebook(
                 val output = document.startPage(info)
                 try {
                     transform.setTranslate(0f, -top)
-                    painter.draw(output.canvas, page, background, strokes, shapes, transform, items, images)
+                    painter.draw(output.canvas, page, background, strokes, shapes, transform, printable, images)
+                    if (stickyAnnotations) comments += stickyNotes.filter { it.row.y >= top && it.row.y < top + slice }.map {
+                        PdfComment(it.row.x.roundToInt().coerceAtMost((page.width - 18).roundToInt()),
+                            (info.pageHeight - (it.row.y - top) - 18).roundToInt(), it.row.text, it.row.color)
+                    }
                 } finally {
                     document.finishPage(output)
                 }
                 top += slice
             }
         }
-        val stream = resolver.openOutputStream(destination, "wt") ?: throw IOException("Couldn't create PDF")
-        stream.use(document::writeTo)
+        if (stickyAnnotations) {
+            val temporary = File.createTempFile("annotated-", ".pdf", cacheDirectory)
+            try {
+                temporary.outputStream().use(document::writeTo)
+                PdfTextAnnotations.append(temporary, comments)
+                val stream = resolver.openOutputStream(destination, "wt") ?: throw IOException("Couldn't create PDF")
+                stream.use { output -> temporary.inputStream().use { it.copyTo(output) } }
+            } finally {
+                temporary.delete()
+            }
+        } else {
+            val stream = resolver.openOutputStream(destination, "wt") ?: throw IOException("Couldn't create PDF")
+            stream.use(document::writeTo)
+        }
     } finally {
         document.close()
     }

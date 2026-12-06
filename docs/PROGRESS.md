@@ -90,6 +90,10 @@ Verification: Debug build, lint, 22 JVM tests, and the Internet-permission check
 
 Pending checks: Manual study creation, crop and study prompt export, malformed JSON, and restore of backups containing ink, PDF, or audio.
 
-## Remaining phases
+## Phase 8 · Polish
 
-- [ ] Phase 8 · Polish
+- [x] Add app and paper appearance, palm rejection, finger drawing, and gesture settings
+- [x] Add folder grouping, favorites, and recent notebooks
+- [x] Add image-page import, page PNG export, and PDF comment export
+- [x] Configure local release signing and code/resource shrinking
+- [ ] Verify debug and release builds, unit tests, launch, and the polish workflow

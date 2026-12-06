@@ -22,6 +22,15 @@ interface NotebookDao {
     @Query("UPDATE notebooks SET updatedAt = :now WHERE id = (SELECT notebookId FROM pages WHERE id = :pageId)")
     suspend fun touchByPage(pageId: String, now: Long)
 
+    @Query("UPDATE notebooks SET folder = :folder WHERE id = :id")
+    suspend fun move(id: String, folder: String)
+
+    @Query("UPDATE notebooks SET favorite = NOT favorite WHERE id = :id")
+    suspend fun favorite(id: String)
+
+    @Query("UPDATE notebooks SET lastOpenedAt = :now WHERE id = :id")
+    suspend fun markOpened(id: String, now: Long)
+
     @Query("DELETE FROM notebooks WHERE id = :id")
     suspend fun delete(id: String)
 }

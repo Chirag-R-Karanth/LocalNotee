@@ -71,9 +71,7 @@ internal data class EditorState(
     val shapeTool: ShapeType? = null,
     val shapeOptions: ShapeOptions = ShapeOptions(),
     val lasso: Boolean = false,
-    val historyGestures: Boolean = true,
     val selection: Set<String> = emptySet(),
-    val fingerDraw: Boolean = true,
     val tool: InkTool = InkTool.Ballpoint,
     val eraser: EraserMode? = null,
     val presets: Map<InkTool, StrokeStyle> = InkTool.entries.associateWith(BallpointInk::preset),
@@ -103,6 +101,7 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
 
     fun open(notebook: Notebook, pageId: String? = null) {
         loadingOutline?.cancel()
+        viewModelScope.launch { localNote.repository.markOpened(notebook.id) }
         mutableState.update { it.copy(notebook = notebook, pages = emptyList(), continuous = false, outline = emptyList()) }
         loadPage(notebook, pageId)
         notebook.sourcePdfUri?.let { source ->
@@ -266,9 +265,22 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         mutableState.update { it.copy(pages = pages, page = pages.first { row -> row.id == page.id }) }
     }
 
-    fun export(destination: Uri) = pageAction("Couldn't export the PDF.") { notebook, _ ->
-        exportNotebook(localNote.contentResolver, localNote.repository, localNote.pdfPages, localNote.objectImages, notebook, destination)
+    fun export(destination: Uri, stickyAnnotations: Boolean = false) = pageAction("Couldn't export the PDF.") { notebook, _ ->
+        exportNotebook(localNote.contentResolver, localNote.repository, localNote.pdfPages, localNote.objectImages, notebook, destination, localNote.cacheDir, stickyAnnotations)
         mutableState.update { it.copy(pageMessage = "PDF exported.") }
+    }
+
+    fun exportPng(destination: Uri) = pageAction("Couldn't export the PNG.") { _, page ->
+        val image = thumbnail(page, 2400)
+        try {
+            withContext(Dispatchers.IO) {
+                val stream = requireNotNull(localNote.contentResolver.openOutputStream(destination, "wt"))
+                check(stream.use { image.compress(Bitmap.CompressFormat.PNG, 100, it) })
+            }
+            showPageMessage("Page PNG exported.")
+        } finally {
+            image.recycle()
+        }
     }
 
     fun toggleContinuous() = mutableState.update { it.copy(continuous = !it.continuous) }
@@ -581,9 +593,9 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
         it.copy(presets = it.presets + (it.tool to style))
     }
 
-    fun toggleHistoryGestures() = mutableState.update { it.copy(historyGestures = !it.historyGestures) }
+    fun toggleHistoryGestures() = localNote.settings.update { it.copy(historyGestures = !it.historyGestures) }
 
-    fun toggleFingerDraw() = mutableState.update { it.copy(fingerDraw = !it.fingerDraw) }
+    fun toggleFingerDraw() = localNote.settings.update { it.copy(fingerDraw = !it.fingerDraw) }
 
     fun retrySave() = localNote.strokeAutosave.flush()
 

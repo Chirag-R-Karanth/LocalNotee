@@ -16,8 +16,11 @@ data class NotebookEntity(
     val updatedAt: Long,
     val sourcePdfUri: String?,
     val coverColor: Int,
+    @ColumnInfo(defaultValue = "''") val folder: String = "",
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val lastOpenedAt: Long = 0L,
 ) {
-    fun toDomain() = Notebook(id, title, createdAt, updatedAt, sourcePdfUri, coverColor)
+    fun toDomain() = Notebook(id, title, createdAt, updatedAt, sourcePdfUri, coverColor, folder, favorite, lastOpenedAt)
 }
 
 @Entity(

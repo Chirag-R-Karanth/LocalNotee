@@ -17,9 +17,21 @@ android {
         versionName = "1.0"
     }
 
+    val releaseStore = providers.environmentVariable("LOCALNOTE_KEYSTORE").orNull
+    val localRelease = releaseStore?.let { path ->
+        signingConfigs.create("localRelease") {
+            storeFile = file(path)
+            storePassword = providers.environmentVariable("LOCALNOTE_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("LOCALNOTE_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("LOCALNOTE_KEY_PASSWORD").get()
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = localRelease
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -39,6 +51,10 @@ android {
     buildFeatures {
         compose = true
     }
+}
+
+composeCompiler {
+    includeComposeMappingFile.set(false)
 }
 
 kotlin {

@@ -10,7 +10,13 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import android.widget.Toast
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.localnote.app.ui.AppTheme
+import com.localnote.app.ui.SettingsDialog
 import androidx.compose.runtime.getValue
 import com.localnote.app.ui.editor.EditorScreen
 import com.localnote.app.ui.editor.EditorViewModel
@@ -29,6 +35,10 @@ class MainActivity : ComponentActivity() {
         if (uri != null) editor.export(uri)
     }
 
+    private val importImages = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
+        if (files.isNotEmpty()) library.importImages(files)
+    }
+
     private val importBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) lifecycleScope.launch {
             try {
@@ -43,6 +53,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val createCommentPdf = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) editor.export(uri, stickyAnnotations = true)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -50,16 +64,30 @@ class MainActivity : ComponentActivity() {
             val libraryState by library.state.collectAsState()
             val editorState by editor.state.collectAsState()
             val saveError by editor.saveError.collectAsState()
-            LocalNoteTheme {
+            val localSettings = (application as LocalNoteApplication).settings
+            val settings by localSettings.state.collectAsState()
+            var showSettings by remember { mutableStateOf(false) }
+            val dark = when (settings.theme) {
+                AppTheme.System -> isSystemInDarkTheme()
+                AppTheme.Light -> false
+                AppTheme.Dark -> true
+            }
+            LocalNoteTheme(darkTheme = dark, dynamicColor = false) {
+                if (showSettings) SettingsDialog(settings, localSettings::update) { showSettings = false }
                 if (editorState.notebook == null) {
                     LibraryScreen(
                         libraryState, editor::open, library::create, { importPdf.launch(arrayOf("application/pdf")) },
+                        { importImages.launch(arrayOf("image/*")) },
                         { importBackup.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                         library::rename, library::delete,
-                        library::clearError,
+                        library::clearError, { showSettings = true }, library::move, library::favorite,
                     )
                 } else {
-                    EditorScreen(editorState, saveError != null, editor, libraryState.notebooks) { name -> createPdf.launch(name) }
+                    EditorScreen(
+                        editorState, saveError != null, editor, libraryState.notebooks, settings, { showSettings = true },
+                    ) { name, annotations ->
+                        if (annotations) createCommentPdf.launch(name) else createPdf.launch(name)
+                    }
                 }
             }
         }

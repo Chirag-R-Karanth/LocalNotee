@@ -41,6 +41,8 @@ internal class InkPageView(
     private var gesture: Pinch? = null
     private var multiTouch = false
     var fingerDraw = true
+    var palmRejection = true
+    private val suppressFinger get() = palmRejection && stylusHover
     private var specialSurface: SpecialPenSurface? = null
     var tool = InkTool.Ballpoint
         set(value) {
@@ -86,7 +88,8 @@ internal class InkPageView(
     private var gestureMoved = false
     private val hold = Runnable { snap() }
     private val mapped = FloatArray(2)
-    private val activeBrushes = mutableMapOf<InProgressStrokeId, Pair<InkTool, StrokeStyle>>()
+    private data class ActiveBrush(val tool: InkTool, val style: StrokeStyle, val recolored: Boolean)
+    private val activeBrushes = mutableMapOf<InProgressStrokeId, ActiveBrush>()
     private var activeStroke: InProgressStrokeId? = null
 
     init {
@@ -100,12 +103,21 @@ internal class InkPageView(
                 strokes.forEach { (id, stroke) ->
                     val settings = activeBrushes.remove(id)
                     if (settings != null && stroke.inputs.size > 0) {
-                        dry.update(onStroke(BallpointInk.capture(page.id, stroke, settings.first, settings.second)))
+                        val captured = BallpointInk.capture(page.id, stroke, settings.tool, settings.style)
+                        val stored = if (settings.recolored) BallpointInk.restore(captured.data) else captured
+                        dry.update(onStroke(stored))
                     }
                 }
                 live.removeFinishedStrokes(strokes.keys)
             }
         })
+    }
+
+    fun setPaperAppearance(darkPaper: Boolean, invertPdf: Boolean) {
+        if (dry.darkPaper == darkPaper && dry.invertPdf == invertPdf) return
+        dry.darkPaper = darkPaper
+        dry.invertPdf = invertPdf
+        dry.invalidate()
     }
 
     fun updatePaper(newPage: PageEntity) {
@@ -168,7 +180,7 @@ internal class InkPageView(
                     cancel(event)
                     gesture = null
                     start(event, index)
-                } else if (!drawingStylus && !stylusHover && event.pointerCount >= 2) {
+                } else if (!drawingStylus && !suppressFinger && event.pointerCount >= 2) {
                     tapCount = maxOf(tapCount, event.pointerCount)
                     tapPositions[id] = InkPoint(event.getX(index), event.getY(index))
                     cancel(event)
@@ -189,7 +201,7 @@ internal class InkPageView(
                     if (activeStroke != null) live.addToStroke(event, active)
                     checkScratch(event.eventTime)
                     updatePreview()
-                } else if (multiTouch && !stylusHover) {
+                } else if (multiTouch && !suppressFinger) {
                     val previous = gesture
                     val current = pinch(event)
                     gesture = current
@@ -268,9 +280,10 @@ internal class InkPageView(
             holdAnchor = erasePoints.first()
             postDelayed(hold, 500)
         } else if (eraseGesture == null && activeShapeTool == null && !activeLasso && !activeObject) {
-            val strokeId = live.startStroke(event, id, BallpointInk.brush(tool, style), viewToPage)
+            val display = dry.displayStyle(style)
+            val strokeId = live.startStroke(event, id, BallpointInk.brush(tool, display), viewToPage)
             activeStroke = strokeId
-            activeBrushes[strokeId] = tool to style
+            activeBrushes[strokeId] = ActiveBrush(tool, style, display != style)
             holdAnchor = erasePoints.first()
             if (tool != InkTool.Highlighter) postDelayed(hold, 500)
         }
@@ -449,13 +462,13 @@ internal class InkPageView(
 
     private fun previewSpecial() {
         val rendered = Build.VERSION.SDK_INT >= 29 &&
-            specialSurface?.render(specialSamples, dry.transform, tool, style) == true
+            specialSurface?.render(specialSamples, dry.transform, tool, dry.displayStyle(style)) == true
         dry.liveSpecial = if (rendered) null else specialSamples.toFloatArray()
         dry.postInvalidateOnAnimation()
     }
 
     private fun eligibleFinger(event: MotionEvent, index: Int) =
-        !stylusHover && (fingerDraw || objectInput || lasso) && event.getToolType(index) == MotionEvent.TOOL_TYPE_FINGER
+        !suppressFinger && (fingerDraw || objectInput || lasso) && event.getToolType(index) == MotionEvent.TOOL_TYPE_FINGER
 
     private fun MotionEvent.isStylus(index: Int): Boolean =
         getToolType(index) == MotionEvent.TOOL_TYPE_STYLUS || getToolType(index) == MotionEvent.TOOL_TYPE_ERASER

@@ -2,6 +2,7 @@ package com.localnote.app.data
 
 import androidx.room.withTransaction
 import com.localnote.app.domain.PageTemplate
+import com.localnote.app.domain.PageRect
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 
@@ -25,6 +26,23 @@ internal class PageActions(
             db.pages().insertAll(dimensions.mapIndexed { i, (w, h) ->
                 PageEntity(newId(), id, i, w.toFloat(), h.toFloat(), PageTemplate.Blank, i, uri)
             })
+        }
+    }
+
+    suspend fun importImages(images: List<ImportedPageImage>) = write {
+        require(images.isNotEmpty() && images.size <= 100)
+        val id = newId()
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            db.notebooks().insert(NotebookEntity(id, images.first().name.take(120), now, now, null, 0xff4a7162.toInt()))
+            images.forEachIndexed { index, image ->
+                val scale = 842f / maxOf(image.width, image.height)
+                val width = (image.width * scale).coerceAtLeast(1f)
+                val height = (image.height * scale).coerceAtLeast(1f)
+                val page = newId()
+                db.pages().insert(PageEntity(page, id, index, width, height, PageTemplate.Blank, null))
+                db.objects().save(ImageObjectEntity(newId(), page, PageRect(0f, 0f, width, height), image.uri, 0f))
+            }
         }
     }
 
@@ -127,3 +145,5 @@ internal class PageActions(
 
     private fun newId() = UUID.randomUUID().toString()
 }
+
+internal data class ImportedPageImage(val name: String, val uri: String, val width: Int, val height: Int)

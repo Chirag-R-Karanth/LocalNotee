@@ -23,6 +23,8 @@ internal class DryInkView(context: Context, var page: PageEntity) : View(context
         pathEffect = DashPathEffect(floatArrayOf(6f, 4f), 0f)
     }
     private val overlay = Path()
+    var darkPaper = false
+    var invertPdf = false
     var pdf: Bitmap? = null
     var items = emptyList<com.localnote.app.data.PageItem>()
     var images = emptyMap<String, Bitmap>()
@@ -51,14 +53,17 @@ internal class DryInkView(context: Context, var page: PageEntity) : View(context
         invalidate()
     }
 
+    fun displayStyle(style: com.localnote.app.domain.StrokeStyle): com.localnote.app.domain.StrokeStyle =
+        if (darkPaper && page.pdfPageIndex == null) style.copy(color = style.color xor 0x00ffffff) else style
+
     override fun onDraw(canvas: Canvas) {
-        canvas.drawColor(0xffeae8ef.toInt())
-        pagePainter.draw(canvas, page, pdf, strokes, shapes, transform, items, images)
+        canvas.drawColor(if (darkPaper) 0xff111720.toInt() else 0xffe8edf1.toInt())
+        pagePainter.draw(canvas, page, pdf, strokes, shapes, transform, items, images, darkPaper, invertPdf)
         val saved = canvas.save()
         canvas.concat(transform)
         canvas.clipRect(0f, 0f, page.width, page.height)
-        liveSpecial?.let { specialPainter.draw(canvas, it, liveTool, liveStyle) }
-        preview?.let { shapePainter.draw(canvas, it) }
+        liveSpecial?.let { specialPainter.draw(canvas, it, liveTool, displayStyle(liveStyle)) }
+        preview?.let { shapePainter.draw(canvas, it.copy(style = displayStyle(it.style))) }
         selection?.let { canvas.drawRect(it, overlayPaint) }
         if (trace.isNotEmpty()) {
             overlay.rewind()

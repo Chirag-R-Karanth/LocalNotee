@@ -105,3 +105,13 @@ The foreground microphone service writes AAC to a private M4A file. It publishes
 Study material belongs to one notebook. Room stores one versioned record per notebook and updates it transactionally, including flashcard review state. The FSRS scheduler uses 17 fixed weights, 90% target retention, and a 10-minute relearning interval. A flashcard can attach the bounding region of elements selected on the page. Mind map positions and colors live in the node tree. External study JSON describes content and supplies no private review state.
 
 Restore creates a separate notebook with fresh IDs and imported media in private storage. The archive includes original PDFs so restored notebooks can render independently of the original document permissions.
+
+## Phase 8 settings and export
+
+App theme, paper appearance, and input preferences live in private settings. Dark paper changes the editor presentation and leaves export colors unchanged. Inverting PDF artwork is an independent setting. Folders are named groups of notebooks. The library creates a group when a notebook is moved into it and lists recently opened notebooks by last-opened time.
+
+PNG export uses a 2,400-pixel maximum page dimension to cap bitmap memory. Android's PDF writer flattens ink, shapes, text, and images. The alternate PDF export appends standard text annotations for sticky notes to the generated PDF's cross-reference table.
+
+The release build enables code and resource shrinking. Supply LOCALNOTE_KEYSTORE, LOCALNOTE_STORE_PASSWORD, LOCALNOTE_KEY_ALIAS, and LOCALNOTE_KEY_PASSWORD to sign locally. When those variables are absent, Gradle builds an unsigned release artifact.
+
+The optional Compose-specific symbol map is disabled so the release build can run with the offline Gradle cache. R8's standard obfuscation map remains available.

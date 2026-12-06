@@ -2,12 +2,16 @@
 
 The `pivot` branch uses a single Android activity with Compose and Material 3. The app stores all user data locally and requests no network permission.
 
-## Phase boundaries
+## Current packages
 
 - `domain` holds notebook and page models and pure Kotlin logic.
 - `data` uses Room for metadata and objects. Stroke samples live in versioned binary files under app-private storage. A file must be durable before a transaction can publish a reference to it.
 - `ui` owns screens and exposes state through ViewModels and StateFlow.
-- `ink`, `pdf`, `audio`, and `study` are introduced in their corresponding phases. PDF imports keep their original document URI separate from page annotations. Export writes a new document.
+- `ink` owns the native drawing view, gesture routing, tool geometry, AndroidX Ink rendering, and the fallback renderer.
+- `pdf` wraps platform rendering, caches nearby bitmaps, and writes exports to a new document. Imported PDF bytes remain separate from annotation data.
+- `audio` captures AAC in a microphone foreground service and plays recordings at stroke offsets using the platform player.
+- `study` stores per-notebook review state, questions, and a mind map in a versioned Room record. Android's file picker handles offline JSON and prompt exchange.
+- `backup` and `data.NotebookBackup` export one notebook and its assets. Restore remaps identifiers and commits the new notebook in one transaction.
 
 Phase status and verification are tracked in [PROGRESS.md](PROGRESS.md).
 

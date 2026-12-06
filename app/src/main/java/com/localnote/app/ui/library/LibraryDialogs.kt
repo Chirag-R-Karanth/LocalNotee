@@ -25,6 +25,7 @@ import com.localnote.app.domain.Notebook
 internal sealed interface LibraryDialog {
     data object Create : LibraryDialog
     data class Rename(val notebook: Notebook) : LibraryDialog
+    data class Move(val notebook: Notebook) : LibraryDialog
     data class Delete(val notebook: Notebook) : LibraryDialog
 }
 
@@ -35,12 +36,28 @@ internal fun LibraryDialogs(
     onCreate: (String) -> Unit,
     onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
+    onMove: (String, String) -> Unit,
 ) {
     when (dialog) {
         LibraryDialog.Create -> TitleDialog("", R.string.new_notebook, R.string.create, onDismiss, onCreate)
         is LibraryDialog.Rename -> TitleDialog(
             dialog.notebook.title, R.string.rename_notebook, R.string.save, onDismiss,
         ) { onRename(dialog.notebook.id, it) }
+        is LibraryDialog.Move -> {
+            var folder by rememberSaveable(dialog.notebook.id) { mutableStateOf(dialog.notebook.folder) }
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text("Move notebook") },
+                text = {
+                    OutlinedTextField(folder, { if (it.length <= 80) folder = it }, singleLine = true,
+                        label = { Text("Folder name") },
+                        supportingText = { Text("Leave blank to move to the library root.") },
+                    )
+                },
+                confirmButton = { TextButton(onClick = { onMove(dialog.notebook.id, folder); onDismiss() }) { Text("Move") } },
+                dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+            )
+        }
         is LibraryDialog.Delete -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.delete_confirmation_title)) },

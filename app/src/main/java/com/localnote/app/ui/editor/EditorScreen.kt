@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 import com.localnote.app.LocalNoteApplication
 import com.localnote.app.audio.AudioPlayer
 import com.localnote.app.study.StudyScreen
+import com.localnote.app.ui.Settings
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +65,9 @@ internal fun EditorScreen(
     saveFailed: Boolean,
     editor: EditorViewModel,
     notebooks: List<Notebook>,
-    export: (String) -> Unit,
+    settings: Settings,
+    openSettings: () -> Unit,
+    export: (String, Boolean) -> Unit,
 ) {
     val notebook = state.notebook ?: return
     val context = LocalContext.current
@@ -72,6 +75,9 @@ internal fun EditorScreen(
     if (study) StudyScreen(notebook, state) { study = false }
     val app = context.applicationContext as LocalNoteApplication
     val scope = rememberCoroutineScope()
+    val png = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null) editor.exportPng(uri)
+    }
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) scope.launch {
             try {
@@ -195,6 +201,7 @@ internal fun EditorScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
                 TextButton(onClick = { study = true }) { Text("Study") }
+                TextButton(onClick = openSettings) { Text("Settings") }
             }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -208,7 +215,7 @@ internal fun EditorScreen(
                     Text(stringResource(R.string.redo))
                 }
                 FilterChip(
-                    selected = state.fingerDraw,
+                    selected = settings.fingerDraw,
                     onClick = editor::toggleFingerDraw,
                     label = { Text(stringResource(R.string.finger_draw)) },
                 )
@@ -218,7 +225,12 @@ internal fun EditorScreen(
                 listening = enabled
                 if (enabled) editor.showPageMessage("Tap a stroke linked to a recording.")
             }, editor::showPageMessage)
-            PageControls(state, editor, notebooks, { backup.launch("${notebook.title}.localnote") }) { export("${notebook.title} - annotated.pdf") }
+            PageControls(state, editor, notebooks,
+                { backup.launch("${notebook.title}.localnote") },
+                { png.launch("${notebook.title} - page ${(state.page?.index ?: 0) + 1}.png") },
+            ) { annotations ->
+                export(if (annotations) "${notebook.title} - comments.pdf" else "${notebook.title} - annotated.pdf", annotations)
+            }
             if (!state.continuous) {
                 ObjectTools(state, editor, itemMode, changeItemMode) { item ->
                     textDraft = TextDraft(null, item, item is PageItem.Sticky)
@@ -232,7 +244,7 @@ internal fun EditorScreen(
                         }) { Text("Place at center") }
                     }
                 }
-                if (itemMode == null) InkToolbar(state, editor)
+                if (itemMode == null) InkToolbar(state, editor, settings.historyGestures)
             }
             if (saveFailed) {
                 Row(
@@ -257,14 +269,16 @@ internal fun EditorScreen(
                         update = { canvas ->
                             canvas.updatePaper(page)
                             canvas.objectInput = itemMode != null || listening
-                            canvas.fingerDraw = state.fingerDraw
+                            canvas.fingerDraw = settings.fingerDraw
                             canvas.tool = state.tool
                             canvas.style = state.presets.getValue(state.tool)
                             canvas.eraser = state.eraser
                             canvas.shapeTool = state.shapeTool
                             canvas.shapeOptions = state.shapeOptions
                             canvas.lasso = state.lasso
-                            canvas.historyGestures = state.historyGestures
+                            canvas.historyGestures = settings.historyGestures
+                            canvas.palmRejection = settings.palmRejection
+                            canvas.setPaperAppearance(settings.darkPaper, settings.invertPdf)
                             canvas.show(state.strokes, state.shapes, playingStroke?.bounds ?: state.selectionBounds(), state.pdf, state.items, state.images)
                         },
                     )
@@ -281,7 +295,7 @@ internal fun EditorScreen(
 
 
 @Composable
-private fun InkToolbar(state: EditorState, editor: EditorViewModel) {
+private fun InkToolbar(state: EditorState, editor: EditorViewModel, historyGestures: Boolean) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -314,7 +328,7 @@ private fun InkToolbar(state: EditorState, editor: EditorViewModel) {
             FilterChip(selected = state.shapeTool == type, onClick = { editor.selectShape(type) }, label = { Text(label) })
         }
         FilterChip(selected = state.lasso, onClick = editor::selectLasso, label = { Text("Lasso") })
-        FilterChip(selected = state.historyGestures, onClick = editor::toggleHistoryGestures, label = { Text("Tap undo/redo") })
+        FilterChip(selected = historyGestures, onClick = editor::toggleHistoryGestures, label = { Text("Tap undo/redo") })
         if (state.eraser == null) {
             val preset = state.presets.getValue(state.tool)
             TextButton(onClick = {

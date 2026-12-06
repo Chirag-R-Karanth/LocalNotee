@@ -137,3 +137,12 @@ Then edit the task file to remove the cause and retry.
 - [ ] Restore a backup that contains ink, a PDF, and an audio clip.
 - [ ] Create manual study items, attach a selected page region to a flashcard, and export the study prompt.
 - [ ] Verify invalid study JSON and malformed archives show an error and preserve existing notes.
+
+## Pivot Phase 8 checklist
+
+- [ ] Open settings, change theme and paper color, and verify they survive a restart.
+- [ ] Add a notebook to favorites and move it into a named folder. Reopen it from the filtered library.
+- [ ] Export a PNG of the current page and a PDF with text annotations for sticky notes.
+- [ ] Import one or more images from the system picker as pages.
+- [ ] Build an optimized release APK and verify it declares no Internet permission.
+- [ ] Check tablet layouts, TalkBack, and frame pacing on physical hardware.

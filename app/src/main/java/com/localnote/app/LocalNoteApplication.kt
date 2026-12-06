@@ -17,6 +17,8 @@ import kotlinx.coroutines.SupervisorJob
 class LocalNoteApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    internal val settings by lazy { com.localnote.app.ui.LocalSettings(this) }
+
     internal val audioScope get() = scope
 
     internal val pdfPages by lazy { PdfPages(contentResolver) }
@@ -39,6 +41,13 @@ class LocalNoteApplication : Application() {
             .addMigrations(object : Migration(3, 4) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("CREATE TABLE IF NOT EXISTS study (notebookId TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, FOREIGN KEY(notebookId) REFERENCES notebooks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                }
+            })
+            .addMigrations(object : Migration(4, 5) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE notebooks ADD COLUMN folder TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE notebooks ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE notebooks ADD COLUMN lastOpenedAt INTEGER NOT NULL DEFAULT 0")
                 }
             })
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)

@@ -1,6 +1,8 @@
 package com.localnote.app.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,10 +52,14 @@ fun LibraryScreen(
     onOpen: (Notebook, String?) -> Unit,
     onCreate: (String) -> Unit,
     onImport: () -> Unit,
+    onImages: () -> Unit,
     onRestore: () -> Unit,
     onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
     onErrorShown: () -> Unit,
+    onSettings: () -> Unit,
+    onMove: (String, String) -> Unit,
+    onFavorite: (String) -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
     val message = state.error?.let { stringResource(it) }
@@ -65,12 +74,22 @@ fun LibraryScreen(
     val matches by remember(query) {
         if (query.isBlank()) flowOf(emptyList()) else app.repository.searchNotes(query.trim())
     }.collectAsState(emptyList())
+    var filter by remember { mutableStateOf("All") }
+    var folder by remember { mutableStateOf<String?>(null) }
+    val folders = state.notebooks.map(Notebook::folder).filter(String::isNotBlank).distinct().sorted()
+    val notebooks = state.notebooks.filter {
+        when (filter) {
+            "Favorites" -> it.favorite
+            "Recents" -> it.lastOpenedAt > 0L
+            else -> true
+        } && (folder == null || it.folder == folder)
+    }.let { if (filter == "Recents") it.sortedByDescending(Notebook::lastOpenedAt) else it }
     var dialog by remember { mutableStateOf<LibraryDialog?>(null) }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { inset ->
         Column(
             modifier = Modifier.fillMaxSize().padding(inset).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -85,13 +104,29 @@ fun LibraryScreen(
                 Button(onClick = { dialog = LibraryDialog.Create }, enabled = !state.loading && !state.saving) {
                     Text(stringResource(R.string.new_notebook))
                 }
+                TextButton(onClick = onSettings) { Text("Settings") }
             }
-            Row {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
                 TextButton(onClick = onImport, enabled = !state.loading && !state.saving) { Text("Import PDF") }
+                TextButton(onClick = onImages, enabled = !state.loading && !state.saving) { Text("Import images") }
                 TextButton(onClick = onRestore, enabled = !state.loading && !state.saving) { Text("Restore backup") }
+
             }
             if (state.notebooks.isNotEmpty()) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                 label = { Text("Search notebooks and notes") }, singleLine = true)
+            if (query.isBlank() && state.notebooks.isNotEmpty()) Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf("All", "Favorites", "Recents").forEach { mode ->
+                    FilterChip(selected = mode == filter && folder == null, onClick = { filter = mode; folder = null },
+                        label = { Text(mode) })
+                }
+                folders.forEach { name ->
+                    FilterChip(selected = folder == name, onClick = { filter = "All"; folder = name },
+                        label = { Text(name) })
+                }
+            }
             when {
                 query.isNotBlank() -> {
                     if (matches.isEmpty()) Text("No matches")
@@ -116,14 +151,17 @@ fun LibraryScreen(
                 state.notebooks.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.no_notebooks), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                notebooks.isEmpty() -> Text("No notebooks in this view.")
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.notebooks, key = Notebook::id) { notebook ->
+                    items(notebooks, key = Notebook::id) { notebook ->
                         NotebookRow(
                             notebook,
                             enabled = !state.saving,
                             onOpen = { onOpen(notebook, null) },
                             onRename = { dialog = LibraryDialog.Rename(notebook) },
                             onDelete = { dialog = LibraryDialog.Delete(notebook) },
+                            onMove = { dialog = LibraryDialog.Move(notebook) },
+                            onFavorite = { onFavorite(notebook.id) },
                         )
                     }
                 }
@@ -137,6 +175,7 @@ fun LibraryScreen(
         onCreate = onCreate,
         onRename = onRename,
         onDelete = onDelete,
+        onMove = onMove,
     )
 }
 
@@ -147,7 +186,10 @@ private fun NotebookRow(
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    onMove: () -> Unit,
+    onFavorite: () -> Unit,
 ) {
+    var actions by remember { mutableStateOf(false) }
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(), enabled = enabled) {
         Row(
             Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
@@ -155,9 +197,24 @@ private fun NotebookRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(Modifier.size(width = 28.dp, height = 38.dp).background(Color(notebook.coverColor), RoundedCornerShape(4.dp)))
-            Text(notebook.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            TextButton(onClick = onRename, enabled = enabled) { Text(stringResource(R.string.rename_notebook)) }
-            TextButton(onClick = onDelete, enabled = enabled) { Text(stringResource(R.string.delete_notebook)) }
+            Column(Modifier.weight(1f)) {
+                Text(notebook.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium)
+                if (notebook.folder.isNotBlank()) {
+                    Text(notebook.folder, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            Box {
+                TextButton(onClick = { actions = true }, enabled = enabled) { Text("Actions") }
+                DropdownMenu(expanded = actions, onDismissRequest = { actions = false }) {
+                    DropdownMenuItem(text = { Text(if (notebook.favorite) "Remove favorite" else "Add to favorites") },
+                        onClick = { actions = false; onFavorite() })
+                    DropdownMenuItem(text = { Text("Move to folder") }, onClick = { actions = false; onMove() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.rename_notebook)) }, onClick = { actions = false; onRename() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.delete_notebook)) }, onClick = { actions = false; onDelete() })
+                }
+            }
         }
     }
 }
