@@ -62,27 +62,47 @@ internal fun EditorScreen(
     val context = LocalContext.current
     var itemMode by remember(notebook.id) { mutableStateOf<ItemMode?>(null) }
     var textDraft by remember { mutableStateOf<TextDraft?>(null) }
-    var imageAnchor by remember { mutableStateOf<Pair<InkPoint, String>?>(null) }
+    var pendingImage by remember(notebook.id) { mutableStateOf<Uri?>(null) }
     var photo by remember { mutableStateOf<Pair<File, Uri>?>(null) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val anchor = imageAnchor
-        imageAnchor = null
-        if (uri != null && anchor != null) {
+        if (uri != null) {
             try {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                editor.addImage(anchor.first, uri, anchor.second)
+                pendingImage = uri
+                itemMode = ItemMode.Files
             } catch (_: Exception) {
                 editor.showPageMessage("Couldn't keep access to the image.")
             }
         }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { accepted ->
-        val anchor = imageAnchor
         val capture = photo
-        imageAnchor = null
         photo = null
-        if (accepted && anchor != null && capture != null) editor.addImage(anchor.first, capture.second, anchor.second)
-        else capture?.first?.delete()
+        if (accepted && capture != null) {
+            pendingImage = capture.second
+            itemMode = ItemMode.Camera
+        } else capture?.first?.delete()
+    }
+    val changeItemMode: (ItemMode?) -> Unit = { mode ->
+        pendingImage = null
+        itemMode = null
+        when (mode) {
+            ItemMode.Files -> imagePicker.launch(arrayOf("image/*"))
+            ItemMode.Camera -> {
+                try {
+                    val directory = File(context.filesDir, "photos").apply { mkdirs() }
+                    val file = File(directory, "${UUID.randomUUID()}.jpg")
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+                    photo = file to uri
+                    camera.launch(uri)
+                } catch (_: Exception) {
+                    photo?.first?.delete()
+                    photo = null
+                    editor.showPageMessage("Couldn't open the camera.")
+                }
+            }
+            else -> itemMode = mode
+        }
     }
     val tapObject by rememberUpdatedState<(InkPoint) -> Unit>({ point ->
         val page = state.page
@@ -91,26 +111,10 @@ internal fun EditorScreen(
                 textDraft = TextDraft(point, null, itemMode == ItemMode.Sticky)
                 itemMode = null
             }
-            ItemMode.Files -> {
-                imageAnchor = point to page.id
+            ItemMode.Files, ItemMode.Camera -> {
+                pendingImage?.let { editor.addImage(point, it, page.id) }
+                pendingImage = null
                 itemMode = null
-                imagePicker.launch(arrayOf("image/*"))
-            }
-            ItemMode.Camera -> {
-                itemMode = null
-                try {
-                    val directory = File(context.filesDir, "photos").apply { mkdirs() }
-                    val file = File(directory, "${UUID.randomUUID()}.jpg")
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
-                    imageAnchor = point to page.id
-                    photo = file to uri
-                    camera.launch(uri)
-                } catch (_: Exception) {
-                    photo?.first?.delete()
-                    photo = null
-                    imageAnchor = null
-                    editor.showPageMessage("Couldn't open the camera.")
-                }
             }
             ItemMode.Select -> {
                 val item = state.items.lastOrNull {
@@ -165,7 +169,7 @@ internal fun EditorScreen(
             }
             PageControls(state, editor, notebooks) { export("${notebook.title} - annotated.pdf") }
             if (!state.continuous) {
-                ObjectTools(state, editor, itemMode, { itemMode = it }) { item ->
+                ObjectTools(state, editor, itemMode, changeItemMode) { item ->
                     textDraft = TextDraft(null, item, item is PageItem.Sticky)
                 }
                 if (itemMode == null) InkToolbar(state, editor)

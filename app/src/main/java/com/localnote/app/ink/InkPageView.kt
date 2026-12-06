@@ -394,7 +394,11 @@ internal class InkPageView(
         when {
             mode != null -> dry.update(onErase(erasePoints.toList(), mode))
             (activeLasso || activeObject) && moveSelection && d.length() > 4f -> onMove(d.x, d.y)
-            activeObject && d.length() <= 8f -> onObjectTap(erasePoints.last())
+            activeObject && d.length() <= 8f -> {
+                val point = erasePoints.last()
+                // Finish dispatching the gesture before an object action can open a system activity.
+                post { if (isAttachedToWindow) onObjectTap(point) }
+            }
             activeObject -> Unit
             activeLasso -> onSelect(erasePoints.toList())
             shape != null -> dry.shapes = onShape(shape.copy(id = java.util.UUID.randomUUID().toString()))
