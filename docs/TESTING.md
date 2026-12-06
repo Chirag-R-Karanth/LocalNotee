@@ -121,9 +121,10 @@ Then edit the task file to remove the cause and retry.
 
 ## Pivot Phase 6 checklist
 
-- [ ] Grant microphone access, record a clip, and draw on the page during recording.
-- [ ] Stop and confirm the clip and linked stroke are saved.
-- [ ] Open Play from a stroke and tap the linked stroke. Confirm audio seeks and the playback highlight appears.
+- [x] Grant microphone access, record a clip, and draw on the page during recording.
+- [x] Stop and confirm the clip and linked stroke are saved.
+- [x] Open Play from a stroke and tap the linked stroke. Confirm playback starts from the linked stroke.
+- [ ] Confirm the moving highlight follows recent linked strokes.
 - [ ] Use the notification to stop a background recording. Verify the clip reopens.
 - [ ] Attach a local audio file from the system picker and play it.
 - [ ] On physical hardware, check microphone access, audible playback, and interruption handling.

@@ -73,7 +73,11 @@ Known limitations: The outline reader handles common PDF outline structures. Phy
 
 - [x] Implement capture in a microphone foreground service and audio file attachment
 - [x] Link ink to a recording and add playback from a stroke with a moving highlight
-- [ ] Verify build, tests, launch, recording, and playback on Android
+- [x] Verify build, tests, launch, recording, and playback on Android
+
+Verification: Debug build, lint, 20 JVM tests, and the Internet-permission check passed. Android API 30 recorded a private M4A, saved a stroke with a 9,348 ms offset into the 19,696 ms clip, then started playback by tapping the linked stroke. SQLite integrity and foreign-key checks passed.
+
+Pending device checks: Audio audibility, the visual playback highlight, notification stop, audio attachment playback, and interruption handling.
 
 ## Remaining phases
 
