@@ -38,8 +38,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import com.localnote.app.LocalNoteApplication
 import com.localnote.app.audio.AudioPlayer
+import com.localnote.app.study.StudyScreen
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +68,22 @@ internal fun EditorScreen(
 ) {
     val notebook = state.notebook ?: return
     val context = LocalContext.current
+    var study by remember(notebook.id) { mutableStateOf(false) }
+    if (study) StudyScreen(notebook, state) { study = false }
     val app = context.applicationContext as LocalNoteApplication
+    val scope = rememberCoroutineScope()
+    val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                app.strokeAutosave.awaitFlushed()
+                app.repository.backup.export(notebook.id, context.contentResolver, uri)
+                editor.showPageMessage("Notebook backup saved.")
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                editor.showPageMessage(failure.message ?: "Couldn't save the notebook backup.")
+            }
+        }
+    }
     val player = remember(notebook.id) { AudioPlayer(context) }
     DisposableEffect(player) { onDispose { player.stop() } }
     val playback by player.playback.collectAsState()
@@ -175,6 +194,7 @@ internal fun EditorScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                TextButton(onClick = { study = true }) { Text("Study") }
             }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -198,7 +218,7 @@ internal fun EditorScreen(
                 listening = enabled
                 if (enabled) editor.showPageMessage("Tap a stroke linked to a recording.")
             }, editor::showPageMessage)
-            PageControls(state, editor, notebooks) { export("${notebook.title} - annotated.pdf") }
+            PageControls(state, editor, notebooks, { backup.launch("${notebook.title}.localnote") }) { export("${notebook.title} - annotated.pdf") }
             if (!state.continuous) {
                 ObjectTools(state, editor, itemMode, changeItemMode) { item ->
                     textDraft = TextDraft(null, item, item is PageItem.Sticky)

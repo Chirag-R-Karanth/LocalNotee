@@ -26,12 +26,22 @@ class LocalNoteRepository(database: LocalNoteDatabase, storage: File) {
     private val fileLock = Mutex()
     private var collected = false
 
+    internal val backup = NotebookBackup(db, storage, files, ::pageWrite)
+
     internal val pageActions = PageActions(db, files, ::pageWrite)
 
     private suspend fun pageWrite(action: suspend () -> Unit) = editFiles(action)
 
     val notebooks: Flow<List<Notebook>> = db.notebooks().observeAll().map { rows ->
         rows.map(NotebookEntity::toDomain)
+    }
+
+    fun searchNotes(query: String) = db.noteSearch().search(query)
+    suspend fun studyNotes(id: String) = db.noteSearch().notes(id)
+
+    fun observeStudy(id: String) = db.study().observe(id)
+    suspend fun editStudy(id: String, transform: (String?) -> String) = db.withTransaction {
+        db.study().save(StudyEntity(id, transform(db.study().find(id)?.content)))
     }
 
     fun observeAudio(notebookId: String) = db.objects().observeAudio(notebookId)

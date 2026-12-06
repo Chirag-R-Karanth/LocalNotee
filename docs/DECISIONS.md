@@ -99,3 +99,9 @@ Every row is final. The agent must not reopen any of them. A human changes a row
 ## Phase 6 audio
 
 The foreground microphone service writes AAC to a private M4A file. It publishes a recording session once Room has the clip row, so ink autosave can reference the clip immediately. Stroke offsets use Android's monotonic clock and the elapsed time in the stroke samples. Imported audio is copied into private storage so playback remains available offline if the source moves. Playback uses platform audio focus and stops when focus is lost.
+
+## Phase 7 study and backup
+
+Study material belongs to one notebook. Room stores one versioned record per notebook and updates it transactionally, including flashcard review state. The FSRS scheduler uses 17 fixed weights, 90% target retention, and a 10-minute relearning interval. A flashcard can attach the bounding region of elements selected on the page. Mind map positions and colors live in the node tree. External study JSON describes content and supplies no private review state.
+
+Restore creates a separate notebook with fresh IDs and imported media in private storage. The archive includes original PDFs so restored notebooks can render independently of the original document permissions.

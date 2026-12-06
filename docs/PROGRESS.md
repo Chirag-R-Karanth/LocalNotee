@@ -79,7 +79,13 @@ Verification: Debug build, lint, 20 JVM tests, and the Internet-permission check
 
 Pending device checks: Audio audibility, the visual playback highlight, notification stop, audio attachment playback, and interruption handling.
 
+## Phase 7 · Study and backup
+
+- [x] Implement notebook flashcards and FSRS review, quiz, and mind maps
+- [x] Implement study JSON import, study prompt export, and notebook search
+- [x] Implement notebook backup and restore with embedded media
+- [ ] Verify build, tests, launch, and the study and backup workflows
+
 ## Remaining phases
 
-- [ ] Phase 7 · Study and backup
 - [ ] Phase 8 · Polish

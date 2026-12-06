@@ -50,6 +50,7 @@ internal fun PageControls(
     state: EditorState,
     editor: EditorViewModel,
     notebooks: List<Notebook>,
+    onBackup: () -> Unit,
     onExport: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -83,6 +84,7 @@ internal fun PageControls(
                 DropdownMenuItem(text = { Text("Delete page") }, enabled = state.pages.size > 1, onClick = { choose("delete") })
                 DropdownMenuItem(text = { Text(if (state.continuous) "Single page" else "Continuous pages") },
                     onClick = { menu = false; editor.toggleContinuous() })
+                DropdownMenuItem(text = { Text("Export notebook backup") }, onClick = { menu = false; onBackup() })
                 DropdownMenuItem(text = { Text("Export flattened PDF") }, onClick = { menu = false; onExport() })
             }
         }

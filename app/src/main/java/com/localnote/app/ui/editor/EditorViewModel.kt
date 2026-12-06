@@ -101,10 +101,10 @@ internal class EditorViewModel(application: Application) : AndroidViewModel(appl
     val state = mutableState.asStateFlow()
     val saveError = localNote.strokeAutosave.error
 
-    fun open(notebook: Notebook) {
+    fun open(notebook: Notebook, pageId: String? = null) {
         loadingOutline?.cancel()
         mutableState.update { it.copy(notebook = notebook, pages = emptyList(), continuous = false, outline = emptyList()) }
-        loadPage(notebook)
+        loadPage(notebook, pageId)
         notebook.sourcePdfUri?.let { source ->
             loadingOutline = viewModelScope.launch {
                 try {

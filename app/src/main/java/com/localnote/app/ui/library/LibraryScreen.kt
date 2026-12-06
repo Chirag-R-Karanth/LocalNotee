@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,17 +33,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.localnote.app.R
+import com.localnote.app.LocalNoteApplication
+import kotlinx.coroutines.flow.flowOf
 import com.localnote.app.domain.Notebook
 
 @Composable
 fun LibraryScreen(
     state: LibraryState,
-    onOpen: (Notebook) -> Unit,
+    onOpen: (Notebook, String?) -> Unit,
     onCreate: (String) -> Unit,
     onImport: () -> Unit,
+    onRestore: () -> Unit,
     onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
     onErrorShown: () -> Unit,
@@ -54,6 +60,11 @@ fun LibraryScreen(
             onErrorShown()
         }
     }
+    val app = LocalContext.current.applicationContext as LocalNoteApplication
+    var query by remember { mutableStateOf("") }
+    val matches by remember(query) {
+        if (query.isBlank()) flowOf(emptyList()) else app.repository.searchNotes(query.trim())
+    }.collectAsState(emptyList())
     var dialog by remember { mutableStateOf<LibraryDialog?>(null) }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { inset ->
@@ -75,8 +86,30 @@ fun LibraryScreen(
                     Text(stringResource(R.string.new_notebook))
                 }
             }
-            TextButton(onClick = onImport, enabled = !state.loading && !state.saving) { Text("Import PDF") }
+            Row {
+                TextButton(onClick = onImport, enabled = !state.loading && !state.saving) { Text("Import PDF") }
+                TextButton(onClick = onRestore, enabled = !state.loading && !state.saving) { Text("Restore backup") }
+            }
+            if (state.notebooks.isNotEmpty()) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                label = { Text("Search notebooks and notes") }, singleLine = true)
             when {
+                query.isNotBlank() -> {
+                    if (matches.isEmpty()) Text("No matches")
+                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(matches) { match ->
+                            val notebook = state.notebooks.firstOrNull { it.id == match.notebookId }
+                            Card(onClick = { notebook?.let { onOpen(it, match.pageId) } }, modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(match.excerpt, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (match.pageId != null) Text(
+                                        "${notebook?.title.orEmpty()} · Page ${match.pageIndex + 1} · ${match.kind}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
@@ -88,7 +121,7 @@ fun LibraryScreen(
                         NotebookRow(
                             notebook,
                             enabled = !state.saving,
-                            onOpen = { onOpen(notebook) },
+                            onOpen = { onOpen(notebook, null) },
                             onRename = { dialog = LibraryDialog.Rename(notebook) },
                             onDelete = { dialog = LibraryDialog.Delete(notebook) },
                         )

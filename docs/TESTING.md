@@ -128,3 +128,11 @@ Then edit the task file to remove the cause and retry.
 - [ ] Use the notification to stop a background recording. Verify the clip reopens.
 - [ ] Attach a local audio file from the system picker and play it.
 - [ ] On physical hardware, check microphone access, audible playback, and interruption handling.
+
+## Pivot Phase 7 checklist
+
+- [x] Search for an object on a page and open the matching notebook.
+- [x] Import study JSON and review a flashcard, answer a quiz question, and open the mind map.
+- [ ] Export a notebook backup and restore it as a separate notebook. Check the drawing and attached content.
+- [ ] Create manual study items, attach a selected page region to a flashcard, and export the study prompt.
+- [ ] Verify invalid study JSON and malformed archives show an error and preserve existing notes.

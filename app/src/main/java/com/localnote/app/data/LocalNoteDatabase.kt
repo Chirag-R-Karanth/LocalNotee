@@ -7,14 +7,16 @@ import androidx.room.RoomDatabase
     entities = [
         NotebookEntity::class, PageEntity::class, StrokeEntity::class, ShapeObjectEntity::class,
         StickyNoteEntity::class, TextBoxEntity::class, ImageObjectEntity::class,
-        BookmarkEntity::class, AudioClipEntity::class,
+        BookmarkEntity::class, AudioClipEntity::class, StudyEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class LocalNoteDatabase : RoomDatabase() {
     abstract fun notebooks(): NotebookDao
     abstract fun pages(): PageDao
     abstract fun strokes(): StrokeDao
+    abstract fun noteSearch(): NoteSearchDao
+    abstract fun study(): StudyDao
     abstract fun objects(): ObjectsDao
 }

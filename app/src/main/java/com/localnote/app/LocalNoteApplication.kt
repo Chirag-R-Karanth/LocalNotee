@@ -36,6 +36,11 @@ class LocalNoteApplication : Application() {
                     db.execSQL("ALTER TABLE text_boxes ADD COLUMN style_rotation REAL NOT NULL DEFAULT 0")
                 }
             })
+            .addMigrations(object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("CREATE TABLE IF NOT EXISTS study (notebookId TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, FOREIGN KEY(notebookId) REFERENCES notebooks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                }
+            })
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {

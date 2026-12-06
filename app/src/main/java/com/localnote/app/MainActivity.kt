@@ -6,6 +6,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import android.widget.Toast
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.localnote.app.ui.editor.EditorScreen
@@ -25,6 +29,20 @@ class MainActivity : ComponentActivity() {
         if (uri != null) editor.export(uri)
     }
 
+    private val importBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            try {
+                val app = application as LocalNoteApplication
+                app.repository.backup.restore(contentResolver, uri)
+                Toast.makeText(this@MainActivity, "Notebook restored.", Toast.LENGTH_SHORT).show()
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                android.util.Log.w("LocalNote", "Backup restore failed", failure)
+                Toast.makeText(this@MainActivity, failure.message ?: "Couldn't restore the backup.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -36,6 +54,7 @@ class MainActivity : ComponentActivity() {
                 if (editorState.notebook == null) {
                     LibraryScreen(
                         libraryState, editor::open, library::create, { importPdf.launch(arrayOf("application/pdf")) },
+                        { importBackup.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                         library::rename, library::delete,
                         library::clearError,
                     )
