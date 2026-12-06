@@ -63,7 +63,11 @@ Known limitation: Continuous mode browses rendered pages. Tap a page to open its
 - [x] Implement sticky notes, text boxes, and images with durable storage
 - [x] Implement comments, bookmarks, and PDF outline navigation
 - [x] Integrate editable objects into selection and undo history
-- [ ] Verify build, tests, launch, and object workflow on Android
+- [x] Verify build, tests, launch, and object workflow on Android
+
+Verification: The debug build, lint, 20 JVM tests, and Internet-permission check passed. Android API 30 launched the app, opened an upgraded database, and saved a sticky note, text box, and bookmark. The system picker returned an image, which was placed and committed. A process restart displayed the saved image and reopened the comment and bookmark panels. SQLite integrity passed.
+
+Known limitations: The outline reader handles common PDF outline structures. Physical camera capture remains unverified. The software emulator rejected the immediate canvas tap after picker dismissal. Center placement worked and the image rendered after restart.
 
 ## Remaining phases
 

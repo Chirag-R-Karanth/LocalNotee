@@ -172,6 +172,15 @@ internal fun EditorScreen(
                 ObjectTools(state, editor, itemMode, changeItemMode) { item ->
                     textDraft = TextDraft(null, item, item is PageItem.Sticky)
                 }
+                if (pendingImage != null) {
+                    state.page?.let { page ->
+                        TextButton(onClick = {
+                            pendingImage?.let { editor.addImage(InkPoint(page.width / 2f, page.height / 2f), it, page.id) }
+                            pendingImage = null
+                            itemMode = null
+                        }) { Text("Place at center") }
+                    }
+                }
                 if (itemMode == null) InkToolbar(state, editor)
             }
             if (saveFailed) {

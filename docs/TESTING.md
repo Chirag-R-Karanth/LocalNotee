@@ -113,8 +113,8 @@ Then edit the task file to remove the cause and retry.
 
 ## Pivot Phase 5 checklist
 
-- [ ] Add a sticky note and text box on a notebook page.
-- [ ] Bookmark the page, open the comments and bookmarks panels, and collapse a sticky note.
-- [ ] Insert an image through the Android file picker and verify it appears.
-- [ ] Restart the app and confirm the image, comment, and bookmark reopen.
+- [x] Add a sticky note and text box on a notebook page.
+- [x] Bookmark the page, open the comments and bookmarks panels, and collapse a sticky note.
+- [x] Insert an image through the Android file picker, place it at center, and verify it appears when the notebook reopens.
+- [x] Restart the app and confirm the image, comment, and bookmark reopen.
 - [ ] Take a photo on a physical Android device and verify the saved photo reopens.
